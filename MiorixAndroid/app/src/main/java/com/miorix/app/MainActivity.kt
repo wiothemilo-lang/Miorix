@@ -1,6 +1,7 @@
 package com.miorix.app
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -42,11 +44,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.miorix.app.data.ConfigStore
 import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ConfigStore(this).load().stealthMode) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         setContent {
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
                 val vm: MainViewModel = viewModel()
@@ -60,7 +68,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppRoot(vm: MainViewModel) {
     val state = vm.uiState
-    BackHandler(enabled = state.screen == Screen.DETAIL || state.screen == Screen.READER) {
+    BackHandler(enabled = state.screen in setOf(Screen.DETAIL, Screen.READER, Screen.UPDATE)) {
         vm.back()
     }
     Scaffold(
@@ -74,6 +82,7 @@ fun AppRoot(vm: MainViewModel) {
                             Screen.SETTINGS -> "Miorix — settings"
                             Screen.DETAIL -> state.selected?.title ?: "Series"
                             Screen.READER -> state.readerTitle
+                            Screen.UPDATE -> "Miorix — update"
                         }
                     )
                 }
@@ -111,6 +120,7 @@ fun AppRoot(vm: MainViewModel) {
                 Screen.SETTINGS -> SettingsScreen(vm)
                 Screen.DETAIL -> DetailScreen(vm)
                 Screen.READER -> ReaderScreen(vm)
+                Screen.UPDATE -> UpdateScreen(vm)
             }
         }
     }
@@ -318,8 +328,19 @@ fun SettingsScreen(vm: MainViewModel) {
             Spacer(Modifier.width(8.dp))
             Text("Data saver pages")
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(
+                checked = state.config.stealthMode,
+                onCheckedChange = { value -> vm.setStealth(value) }
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Stealth launcher (Device Care)")
+        }
         Button(onClick = vm::saveSettings, modifier = Modifier.fillMaxWidth()) {
             Text("Save settings")
+        }
+        Button(onClick = vm::openUpdate, modifier = Modifier.fillMaxWidth()) {
+            Text("Check for updates")
         }
         Spacer(Modifier.height(16.dp))
         Text("Sources JSON", style = MaterialTheme.typography.titleMedium)
@@ -339,5 +360,41 @@ fun SettingsScreen(vm: MainViewModel) {
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 12.dp)
         )
+    }
+}
+
+@Composable
+fun UpdateScreen(vm: MainViewModel) {
+    val state = vm.uiState
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
+        Button(onClick = vm::back) { Text("Back") }
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = vm::checkUpdate, enabled = !state.updateBusy) { Text("Check for updates") }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = vm::downloadUpdate,
+            enabled = !state.updateBusy && state.updateInfo != null
+        ) { Text("Download") }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = vm::installUpdate,
+            enabled = state.updateFile.isNotBlank() && !state.updateBusy
+        ) { Text("Install") }
+        Spacer(Modifier.height(12.dp))
+        if (state.updateBusy) {
+            LinearProgressIndicator(
+                progress = { state.updateProgress / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("${state.updateProgress}%")
+        }
+        Text(state.updateMessage)
+        state.updateInfo?.let { info ->
+            Text("Latest: ${info.name} (${info.version})", style = MaterialTheme.typography.titleMedium)
+            Text("Size: ${info.size / 1024 / 1024} MB")
+            Text("Checksum: ${info.digest.take(24)}…")
+            Text(info.notes)
+        }
     }
 }

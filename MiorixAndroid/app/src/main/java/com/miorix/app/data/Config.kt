@@ -24,6 +24,7 @@ data class AppConfig(
     val mirrors: Map<String, String> = emptyMap(),
     val language: String = "en",
     val dataSaver: Boolean = false,
+    val stealthMode: Boolean = false,
     val concurrency: Int = 4,
     val userAgents: List<String> = listOf(
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",

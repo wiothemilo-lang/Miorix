@@ -12,12 +12,14 @@ android {
         applicationId = "com.miorix.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (project.findProperty("appCode") as String?).toIntOrNull() ?: 1
+        versionName = project.findProperty("appVersion") as String? ?: "1.0.1"
+        resourceConfigurations += listOf("en")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
@@ -26,8 +28,24 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            val store = project.findProperty("miorixStoreFile") as String?
+            if (store != null) {
+                signingConfig = signingConfigs.create("release").apply {
+                    storeFile = file(store)
+                    storePassword = project.findProperty("miorixStorePassword") as String?
+                    keyAlias = project.findProperty("miorixKeyAlias") as String? ?: "miorix"
+                    keyPassword = project.findProperty("miorixKeyPassword") as String?
+                }
+            }
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
         }
     }
 
