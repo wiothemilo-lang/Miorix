@@ -2,6 +2,8 @@ package com.miorix.app.data
 
 import android.content.Context
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
@@ -22,6 +24,7 @@ data class AppConfig(
     val mirrors: Map<String, String> = emptyMap(),
     val language: String = "en",
     val dataSaver: Boolean = false,
+    val concurrency: Int = 4,
     val userAgents: List<String> = listOf(
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
         "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36",
@@ -90,7 +93,12 @@ class SourceStore(private val context: Context) {
         require(parsed.values.all { it.id.isNotBlank() && it.baseUrl.isNotBlank() }) {
             "every source needs id and baseUrl"
         }
-        file.writeText(json.encodeToString<Map<String, SourceDefinition>>(parsed))
+        file.writeText(
+            json.encodeToString(
+                MapSerializer(String.serializer(), SourceDefinition.serializer()),
+                parsed
+            )
+        )
     }
 
     fun raw(): String = if (file.isFile) file.readText() else "{}"
