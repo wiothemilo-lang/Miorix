@@ -1,5 +1,7 @@
 # Miorix Android
 
+Download the first signed APK: [Miorix v1.0.0](https://github.com/wiothemilo-lang/Miorix/releases/download/v1.0.0/Miorix-v1.0.0.apk).
+
 Native Android client for the Miorix stack. Kotlin, Jetpack Compose, OkHttp.
 No root, no Xposed, no system partition writes. Everything lands in the app's
 private storage (`filesDir`), so it runs on a stock phone.
