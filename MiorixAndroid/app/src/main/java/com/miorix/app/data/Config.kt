@@ -14,6 +14,11 @@ data class AppConfig(
     val proxyPort: Int = 0,
     val proxyType: String = "HTTP",
     val flaresolverrUrl: String = "",
+    val proxyList: String = "",
+    val dohFallbacks: List<String> = listOf(
+        "https://dns.google/dns-query",
+        "https://dns.cloudflare.com/dns-query"
+    ),
     val mirrors: Map<String, String> = emptyMap(),
     val language: String = "en",
     val dataSaver: Boolean = false,

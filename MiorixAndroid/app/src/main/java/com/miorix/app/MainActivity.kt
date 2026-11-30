@@ -116,6 +116,7 @@ fun AppRoot(vm: MainViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(vm: MainViewModel) {
     val state = vm.uiState
@@ -235,10 +236,12 @@ fun ReaderScreen(vm: MainViewModel) {
     val state = vm.uiState
     Column(Modifier.fillMaxSize()) {
         Button(onClick = vm::back, modifier = Modifier.padding(12.dp)) { Text("Back") }
-        val images = File(state.readerPath).listFiles()
-            ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp") }
-            ?.sortedBy { it.name }
-            .orEmpty()
+        val images = remember(state.readerPath) {
+            File(state.readerPath).listFiles()
+                ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp") }
+                ?.sortedBy { it.name }
+                .orEmpty()
+        }
         LazyColumn {
             items(images, key = { it.absolutePath }) { image ->
                 AsyncImage(
@@ -275,6 +278,13 @@ fun SettingsScreen(vm: MainViewModel) {
             onValueChange = { value -> vm.setConfigField { it.copy(proxyType = value) } },
             label = { Text("Proxy type (HTTP or SOCKS)") },
             modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = state.config.proxyList,
+            onValueChange = { value -> vm.setConfigField { it.copy(proxyList = value) } },
+            label = { Text("Proxy list (host:port:TYPE, one per line)") },
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 4
         )
         OutlinedTextField(
             value = state.config.dohProvider,

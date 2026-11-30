@@ -30,9 +30,10 @@ def import_cbz(path: Path, cfg: dict[str, Any], library: Library) -> SearchHit:
             if info.is_dir() or info.filename.startswith("."):
                 continue
             data = archive.read(info)
-            if detect_extension(data) is None:
+            extension = detect_extension(data)
+            if extension is None:
                 continue
-            name = f"{count:04d}.{detect_extension(data)}"
+            name = f"{count:04d}.{extension}"
             (target / name).write_bytes(data)
             count += 1
     if count == 0:

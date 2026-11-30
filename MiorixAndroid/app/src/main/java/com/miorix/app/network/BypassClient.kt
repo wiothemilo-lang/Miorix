@@ -6,7 +6,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.Dns
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -20,6 +19,9 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.util.Locale
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -28,56 +30,111 @@ private val CHALLENGE_MARKERS = listOf(
     "cf-browser-verification", "just a moment", "attention required",
     "captcha", "access denied", "<title>403"
 )
+private const val DNS_TTL_MS = 300_000L
+private const val MIRROR_COOLDOWN_MS = 60_000L
 
 class BypassClient(private val config: AppConfig) {
     private val dohClient = OkHttpClient.Builder().build()
-    private val dns = DohDns(config.dohProvider, dohClient)
+    private val dns = DohDns(
+        listOf(config.dohProvider) + config.dohFallbacks.filter { it != config.dohProvider },
+        dohClient
+    )
+    private val proxies = parseProxies()
     private val client = buildClient()
     private val agents = config.userAgents.ifEmpty { listOf("Mozilla/5.0 (Linux; Android 14)") }
+    private val mirrorLock = Any()
+    private val mirrorDown = mutableMapOf<String, Long>()
+
     var lastRoute: String = ""
         private set
 
     val dnsWarnings = mutableListOf<String>()
+    val okHttpClient: OkHttpClient get() = client
+
+    private fun parseProxies(): List<Proxy> {
+        val result = mutableListOf<Proxy>()
+        for (line in config.proxyList.lines()) {
+            val parts = line.trim().split(":")
+            if (parts.size < 2) continue
+            val host = parts[0]
+            val port = parts[1].toIntOrNull() ?: continue
+            val type = if (parts.getOrNull(2).equals("SOCKS", true)) Proxy.Type.SOCKS else Proxy.Type.HTTP
+            result.add(Proxy(type, InetSocketAddress(host, port)))
+        }
+        if (result.isEmpty() && config.proxyHost.isNotBlank() && config.proxyPort > 0) {
+            val type = if (config.proxyType.equals("SOCKS", true)) Proxy.Type.SOCKS else Proxy.Type.HTTP
+            result.add(Proxy(type, InetSocketAddress(config.proxyHost, config.proxyPort)))
+        }
+        return result
+    }
+
+    private inner class RotatingProxySelector(private val entries: List<Proxy>) : ProxySelector() {
+        private var cursor = 0
+        private val lock = Any()
+
+        override fun select(uri: URI?): List<Proxy> = synchronized(lock) {
+            val proxy = entries[cursor % entries.size]
+            cursor++
+            listOf(proxy)
+        }
+
+        override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) = Unit
+    }
 
     private fun buildClient(): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .dns(dns)
             .followRedirects(true)
             .followSslRedirects(true)
-        if (config.proxyHost.isNotBlank() && config.proxyPort > 0) {
-            val type = if (config.proxyType.equals("SOCKS", true)) Proxy.Type.SOCKS else Proxy.Type.HTTP
-            builder.proxy(Proxy(type, InetSocketAddress(config.proxyHost, config.proxyPort)))
+        if (proxies.isNotEmpty()) {
+            builder.proxySelector(RotatingProxySelector(proxies))
         }
         return builder.build()
     }
 
-    inner class DohDns(private val provider: String, private val http: OkHttpClient) : Dns {
+    inner class DohDns(private val providers: List<String>, private val http: OkHttpClient) : Dns {
+        private val cache = mutableMapOf<String, Pair<Long, List<InetAddress>>>()
+        private val lock = Any()
+
         override fun lookup(hostname: String): List<InetAddress> {
-            val base = provider.toHttpUrlOrNull() ?: return Dns.SYSTEM.lookup(hostname)
-            return try {
-                val url = base.newBuilder()
-                    .addQueryParameter("name", hostname)
-                    .addQueryParameter("type", "A")
-                    .build()
-                val request = Request.Builder().url(url).header("accept", "application/dns-json").build()
-                http.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return Dns.SYSTEM.lookup(hostname)
-                    val answers = JSONObject(response.body?.string().orEmpty()).optJSONArray("Answer")
-                    val records = mutableListOf<InetAddress>()
-                    if (answers != null) {
-                        for (i in 0 until answers.length()) {
-                            val item = answers.getJSONObject(i)
-                            if (item.optInt("type") == 1) {
-                                val data = item.optString("data")
-                                if (data.isNotBlank()) records.add(InetAddress.getByName(data))
+            val now = System.currentTimeMillis()
+            val cached = synchronized(lock) {
+                cache[hostname]?.takeIf { now - it.first < DNS_TTL_MS }?.second
+            }
+            if (cached != null) return cached
+
+            for (provider in providers) {
+                val base = provider.toHttpUrlOrNull() ?: continue
+                try {
+                    val url = base.newBuilder()
+                        .addQueryParameter("name", hostname)
+                        .addQueryParameter("type", "A")
+                        .build()
+                    val request = Request.Builder().url(url).header("accept", "application/dns-json").build()
+                    val records = http.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use emptyList()
+                        val answers = JSONObject(response.body?.string().orEmpty()).optJSONArray("Answer")
+                        val found = mutableListOf<InetAddress>()
+                        if (answers != null) {
+                            for (i in 0 until answers.length()) {
+                                val item = answers.getJSONObject(i)
+                                if (item.optInt("type") == 1) {
+                                    val data = item.optString("data")
+                                    if (data.isNotBlank()) found.add(InetAddress.getByName(data))
+                                }
                             }
                         }
+                        found.toList()
                     }
-                    if (records.isEmpty()) Dns.SYSTEM.lookup(hostname) else records
+                    if (records.isNotEmpty()) {
+                        synchronized(lock) { cache[hostname] = now to records }
+                        return records
+                    }
+                } catch (_: Exception) {
+                    continue
                 }
-            } catch (_: Exception) {
-                Dns.SYSTEM.lookup(hostname)
             }
+            return Dns.SYSTEM.lookup(hostname)
         }
     }
 
@@ -100,11 +157,13 @@ class BypassClient(private val config: AppConfig) {
     private fun executeFlare(url: String, extra: Map<String, String>): Response? {
         val base = config.flaresolverrUrl.trim().trimEnd('/')
         if (base.isBlank()) return null
+        val headerObject = JSONObject()
+        headers(extra).forEach { (key, value) -> headerObject.put(key, value) }
         val payload = JSONObject()
             .put("cmd", "request.get")
             .put("url", url)
             .put("maxTimeout", 60000)
-            .put("headers", JSONObject(headers(extra)))
+            .put("headers", headerObject)
         val body = payload.toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url("$base/v1").post(body).build()
         dohClient.newCall(request).execute().use { response ->
@@ -124,11 +183,13 @@ class BypassClient(private val config: AppConfig) {
         }
     }
 
-    private fun mirrorFor(url: String): String? {
+    private fun mirrorEntry(url: String): Pair<String, String>? {
         val parsed = url.toHttpUrlOrNull() ?: return null
         for ((original, replacement) in config.mirrors) {
             if (parsed.host == original || parsed.host.endsWith(".$original")) {
-                return parsed.newBuilder().host(replacement).build().toString()
+                val until = synchronized(mirrorLock) { mirrorDown[original] ?: 0L }
+                if (System.currentTimeMillis() < until) continue
+                return original to parsed.newBuilder().host(replacement).build().toString()
             }
         }
         return null
@@ -140,21 +201,30 @@ class BypassClient(private val config: AppConfig) {
         return CHALLENGE_MARKERS.any { head.contains(it) }
     }
 
+    private suspend fun backoff(attempt: Int, response: Response?) {
+        val retryAfter = response?.header("Retry-After")?.toLongOrNull()
+        val wait = if (retryAfter != null) retryAfter * 1000L
+        else 300L * (attempt + 1) + (0..250).random()
+        delay(wait.coerceAtMost(15_000L))
+    }
+
     suspend fun request(url: String, extra: Map<String, String> = emptyMap()): Response =
         withContext(Dispatchers.IO) {
             val routes = mutableListOf<Pair<String, () -> Response?>>()
             routes.add("direct" to { executeDirect(url, extra) })
+            val mirror = mirrorEntry(url)
+            if (mirror != null) {
+                routes.add("mirror" to { executeDirect(mirror.second, extra) })
+            }
             if (config.flaresolverrUrl.isNotBlank()) {
                 routes.add("flaresolverr" to { executeFlare(url, extra) })
             }
-            mirrorFor(url)?.let { mirrored ->
-                routes.add("mirror" to { executeDirect(mirrored, extra) })
-            }
             var failure = "no route"
-            routeLoop@ for ((name, call) in routes) {
+            for ((name, call) in routes) {
                 for (attempt in 0 until 3) {
+                    var response: Response? = null
                     try {
-                        val response = call()
+                        response = call()
                         if (response != null) {
                             if (response.isSuccessful && !challenged(response)) {
                                 lastRoute = name
@@ -168,7 +238,12 @@ class BypassClient(private val config: AppConfig) {
                     } catch (e: Exception) {
                         failure = e.message ?: e.toString()
                     }
-                    delay(300L * (attempt + 1))
+                    backoff(attempt, response)
+                }
+                if (name == "mirror" && mirror != null) {
+                    synchronized(mirrorLock) {
+                        mirrorDown[mirror.first] = System.currentTimeMillis() + MIRROR_COOLDOWN_MS
+                    }
                 }
             }
             throw IOException("all routes failed for $url ($failure)")
