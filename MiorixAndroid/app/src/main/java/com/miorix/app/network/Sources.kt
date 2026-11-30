@@ -6,6 +6,7 @@ import com.miorix.app.data.PageInfo
 import com.miorix.app.data.SearchHit
 import com.miorix.app.data.SourceDefinition
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -49,27 +50,27 @@ class MangaDexSource(
             .addQueryParameter("order[relevance]", "desc")
             .build()
         val root = client.getJson(url.toString()).jsonObject
-        val items = root["data"]?.jsonArray ?: JsonArray(emptyList())
+        val items = root["data"]?.jsonArray ?: JsonArray(emptyList<JsonElement>())
         return items.map { hit(it.jsonObject) }
     }
 
     private fun hit(item: JsonObject): SearchHit {
         val mangaId = item["id"]?.jsonPrimitive?.content.orEmpty()
-        val attrs = item["attributes"]?.jsonObject ?: JsonObject(emptyMap())
-        val titles = attrs["title"]?.jsonObject ?: JsonObject(emptyMap())
+        val attrs = item["attributes"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>())
+        val titles = attrs["title"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>())
         val title = titles["en"]?.jsonPrimitive?.content
             ?: titles.values.firstOrNull()?.jsonPrimitive?.content
             ?: "Untitled"
-        val descriptions = attrs["description"]?.jsonObject ?: JsonObject(emptyMap())
+        val descriptions = attrs["description"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>())
         val summary = descriptions["en"]?.jsonPrimitive?.content
             ?: descriptions.values.firstOrNull()?.jsonPrimitive?.content
             ?: ""
         var cover = ""
         var author = ""
-        val relationships = item["relationships"]?.jsonArray ?: JsonArray(emptyList())
+        val relationships = item["relationships"]?.jsonArray ?: JsonArray(emptyList<JsonElement>())
         for (rel in relationships) {
             val obj = rel.jsonObject
-            val relAttrs = obj["attributes"]?.jsonObject ?: JsonObject(emptyMap())
+            val relAttrs = obj["attributes"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>())
             when (obj["type"]?.jsonPrimitive?.content) {
                 "cover_art" -> {
                     val file = relAttrs["fileName"]?.jsonPrimitive?.content.orEmpty()
@@ -88,7 +89,7 @@ class MangaDexSource(
             .addQueryParameter("includes[]", "cover_art")
             .addQueryParameter("includes[]", "author")
             .build()
-        return hit(client.getJson(url.toString()).jsonObject["data"]?.jsonObject ?: JsonObject(emptyMap()))
+        return hit(client.getJson(url.toString()).jsonObject["data"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>()))
     }
 
     override suspend fun chapters(seriesId: String, language: String): List<ChapterInfo> {
@@ -103,22 +104,23 @@ class MangaDexSource(
                 .addQueryParameter("includes[]", "scanlation_group")
                 .build()
             val root = client.getJson(url.toString()).jsonObject
-            val items = root["data"]?.jsonArray ?: JsonArray(emptyList())
+            val items = root["data"]?.jsonArray ?: JsonArray(emptyList<JsonElement>())
             for (element in items) {
                 val item = element.jsonObject
-                val attrs = item["attributes"]?.jsonObject ?: JsonObject(emptyMap())
+                val attrs = item["attributes"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>())
                 val chapterId = item["id"]?.jsonPrimitive?.content.orEmpty()
                 val rawNumber = attrs["chapter"]?.jsonPrimitive?.content.orEmpty()
                 val number = rawNumber.toFloatOrNull() ?: 0f
                 val title = attrs["title"]?.jsonPrimitive?.content
                     ?: "Chapter ${rawNumber.ifBlank { "?" }}"
                 var group = ""
-                val rels = item["relationships"]?.jsonArray ?: JsonArray(emptyList())
+                val rels = item["relationships"]?.jsonArray ?: JsonArray(emptyList<JsonElement>())
                 for (rel in rels) {
                     val obj = rel.jsonObject
                     if (obj["type"]?.jsonPrimitive?.content == "scanlation_group") {
-                        group = (obj["attributes"]?.jsonObject ?: JsonObject(emptyMap()))
-                            ["name"]?.jsonPrimitive?.content.orEmpty()
+                        val relAttrs = obj["attributes"]?.jsonObject
+                            ?: JsonObject(emptyMap<String, JsonElement>())
+                        group = relAttrs["name"]?.jsonPrimitive?.content.orEmpty()
                         break
                     }
                 }
@@ -143,11 +145,11 @@ class MangaDexSource(
     override suspend fun pages(chapterId: String, dataSaver: Boolean): List<PageInfo> {
         val root = client.getJson("$api/at-home/server/$chapterId").jsonObject
         val base = root["baseUrl"]?.jsonPrimitive?.content?.trimEnd('/').orEmpty()
-        val chapter = root["chapter"]?.jsonObject ?: JsonObject(emptyMap())
+        val chapter = root["chapter"]?.jsonObject ?: JsonObject(emptyMap<String, JsonElement>())
         val hash = chapter["hash"]?.jsonPrimitive?.content.orEmpty()
         val key = if (dataSaver) "dataSaver" else "data"
         val mode = if (dataSaver) "data-saver" else "data"
-        val files = chapter[key]?.jsonArray ?: JsonArray(emptyList())
+        val files = chapter[key]?.jsonArray ?: JsonArray(emptyList<JsonElement>())
         return files.mapIndexed { index, element ->
             val name = element.jsonPrimitive.content
             PageInfo(index, "$base/$mode/$hash/$name")
@@ -177,7 +179,7 @@ class HtmlSource(
         return target.attr(name).trim()
     }
 
-    private fun document(url: String) = Jsoup.parse(client.getText(url))
+    private suspend fun document(url: String) = Jsoup.parse(client.getText(url))
 
     override suspend fun search(query: String, limit: Int): List<SearchHit> {
         val encoded = URLEncoder.encode(query, "UTF-8")

@@ -34,10 +34,10 @@ data class StoredChapter(
     val id: String,
     val title: String,
     val number: Float,
-    val downloaded: Boolean = false,
-    val path: String = "",
-    val pageCount: Int = 0,
-    val read: Boolean = false
+    var downloaded: Boolean = false,
+    var path: String = "",
+    var pageCount: Int = 0,
+    var read: Boolean = false
 )
 
 @Serializable
