@@ -12,8 +12,8 @@ android {
         applicationId = "com.miorix.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("appCode") as String?).toIntOrNull() ?: 1
-        versionName = project.findProperty("appVersion") as String? ?: "1.0.1"
+        versionCode = (project.findProperty("appCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("appVersion") as String?) ?: "1.0.1"
         resourceConfigurations += listOf("en")
     }
 
@@ -35,9 +35,9 @@ android {
             if (store != null) {
                 signingConfig = signingConfigs.create("release").apply {
                     storeFile = file(store)
-                    storePassword = project.findProperty("miorixStorePassword") as String?
-                    keyAlias = project.findProperty("miorixKeyAlias") as String? ?: "miorix"
-                    keyPassword = project.findProperty("miorixKeyPassword") as String?
+                    storePassword = (project.findProperty("miorixStorePassword") as String?) ?: ""
+                    keyAlias = (project.findProperty("miorixKeyAlias") as String?) ?: "miorix"
+                    keyPassword = (project.findProperty("miorixKeyPassword") as String?) ?: ""
                 }
             }
         }
