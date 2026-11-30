@@ -9,18 +9,18 @@ private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 class LibraryStore(context: Context) {
     private val file = File(context.filesDir, "library.json")
     private val lock = Any()
+    var lastError: String? = null
+        private set
 
-    fun load(): LibraryData = synchronized(lock) {
-        try {
-            if (file.isFile) json.decodeFromString<LibraryData>(file.readText())
-            else LibraryData()
-        } catch (_: Exception) {
-            LibraryData()
-        }
-    }
+    fun load(): LibraryData = synchronized(lock) { loadUnsafe() }
 
     private fun save(data: LibraryData) {
-        file.writeText(json.encodeToString(LibraryData.serializer(), data))
+        val temporary = File(file.parentFile, "library.json.tmp")
+        temporary.writeText(json.encodeToString(LibraryData.serializer(), data))
+        if (!temporary.renameTo(file)) {
+            file.delete()
+            temporary.renameTo(file)
+        }
     }
 
     fun upsertSeries(hit: SearchHit) = synchronized(lock) {
@@ -86,10 +86,15 @@ class LibraryStore(context: Context) {
         null
     }
 
-    private fun loadUnsafe(): LibraryData = try {
-        if (file.isFile) json.decodeFromString<LibraryData>(file.readText())
-        else LibraryData()
-    } catch (_: Exception) {
-        LibraryData()
+    private fun loadUnsafe(): LibraryData {
+        if (!file.isFile) return LibraryData()
+        return try {
+            json.decodeFromString<LibraryData>(file.readText())
+        } catch (error: Exception) {
+            lastError = error.message ?: "corrupt library"
+            val quarantine = File(file.parentFile, "library.corrupt-${System.currentTimeMillis()}.json")
+            file.renameTo(quarantine)
+            LibraryData()
+        }
     }
 }

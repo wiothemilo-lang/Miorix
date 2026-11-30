@@ -141,6 +141,8 @@ class MangaDexSource:
     def pages(self, chapter_id: str, data_saver: bool = False) -> list[Page]:
         data = self.net.get_json(f"{self.api}/at-home/server/{chapter_id}")
         base = str(data.get("baseUrl") or "").rstrip("/")
+        if not base:
+            base = self.api
         chapter = data.get("chapter") or {}
         hashed = chapter.get("hash") or ""
         files = chapter.get("dataSaver" if data_saver else "data") or []
@@ -181,11 +183,17 @@ class GenericHtmlSource:
             return ""
         return str(target.get(attribute) or "")
 
+    @staticmethod
+    def _select(soup: Any, selector: str) -> list[Any]:
+        if not selector:
+            return []
+        return soup.select(selector)
+
     def search(self, query: str, limit: int = 20) -> list[SearchHit]:
-        path = str(self.search_spec.get("path") or "").format(q=quote(query))
+        path = str(self.search_spec.get("path") or "").replace("{q}", quote(query))
         soup = self._soup(urljoin(self.base + "/", path.lstrip("/")))
         hits: list[SearchHit] = []
-        for node in soup.select(str(self.search_spec.get("item") or ""))[:limit]:
+        for node in self._select(soup, str(self.search_spec.get("item") or ""))[:limit]:
             href = self._attr(node, str(self.search_spec.get("link") or ""), "href")
             if not href:
                 continue
@@ -220,7 +228,7 @@ class GenericHtmlSource:
     def chapters(self, series_id: str, language: str = "en") -> list[Chapter]:
         soup = self._soup(series_id)
         result: list[Chapter] = []
-        nodes = soup.select(str(self.chapter_spec.get("item") or ""))
+        nodes = self._select(soup, str(self.chapter_spec.get("item") or ""))
         for position, node in enumerate(nodes):
             href = self._attr(node, str(self.chapter_spec.get("link") or ""), "href")
             if not href:
@@ -248,7 +256,7 @@ class GenericHtmlSource:
     def pages(self, chapter_id: str, data_saver: bool = False) -> list[Page]:
         soup = self._soup(chapter_id)
         attribute = str(self.page_spec.get("image_attr") or "src")
-        nodes = soup.select(str(self.page_spec.get("item") or ""))
+        nodes = self._select(soup, str(self.page_spec.get("item") or ""))
         pages: list[Page] = []
         for index, node in enumerate(nodes):
             url = str(node.get(attribute) or "")
@@ -275,9 +283,15 @@ def build_sources(net: BypassSession, cfg: dict[str, Any]) -> list[Any]:
     if path.is_file():
         definitions = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(definitions, dict):
+            seen = {source.id for source in sources}
             for definition in definitions.values():
-                if isinstance(definition, dict) and definition.get("id") and definition.get("base_url"):
-                    sources.append(GenericHtmlSource(net, definition))
+                if not isinstance(definition, dict):
+                    continue
+                source_id = str(definition.get("id") or "")
+                if not source_id or not definition.get("base_url") or source_id in seen:
+                    continue
+                seen.add(source_id)
+                sources.append(GenericHtmlSource(net, definition))
     return sources
 
 

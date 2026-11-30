@@ -23,7 +23,12 @@ def import_cbz(path: Path, cfg: dict[str, Any], library: Library) -> SearchHit:
     title = path.stem
     series_id = "local:" + _identity(str(path))
     target = Path(cfg["download_dir"]).expanduser() / "Imported" / safe_name(title)
-    target.mkdir(parents=True, exist_ok=True)
+    if target.is_dir():
+        for stale in target.iterdir():
+            if stale.is_file():
+                stale.unlink()
+    else:
+        target.mkdir(parents=True, exist_ok=True)
     count = 0
     with zipfile.ZipFile(path) as archive:
         for info in archive.infolist():

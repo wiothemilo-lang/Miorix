@@ -178,10 +178,14 @@ class ReaderHandler(BaseHTTPRequestHandler):
         ]
         if self.root is None:
             return []
-        return [
-            "/library/" + quote(str(image.resolve().relative_to(self.root)).replace("\\", "/"))
-            for image in images
-        ]
+        urls: list[str] = []
+        for image in images:
+            try:
+                relative = image.resolve().relative_to(self.root)
+            except ValueError:
+                continue
+            urls.append("/library/" + quote(str(relative).replace("\\", "/")))
+        return urls
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
@@ -193,8 +197,10 @@ class ReaderHandler(BaseHTTPRequestHandler):
         elif path == "/api/series":
             self._json(self.library.list_series())
         elif path.startswith("/api/series/"):
-            series_id = unquote(path[len("/api/series/"):]).split("/")[0]
-            self._json(self.library.list_chapters(series_id))
+            rest = path[len("/api/series/"):]
+            if rest.endswith("/chapters"):
+                rest = rest[:-len("/chapters")]
+            self._json(self.library.list_chapters(unquote(rest)))
         elif path.startswith("/api/chapter/"):
             chapter_id = unquote(path[len("/api/chapter/"):])
             row = self.library.get_chapter(chapter_id)

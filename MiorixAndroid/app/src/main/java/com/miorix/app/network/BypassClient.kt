@@ -27,8 +27,8 @@ import java.util.Locale
 private val json = Json { ignoreUnknownKeys = true }
 private val BLOCK_STATUS = setOf(401, 403, 429, 503)
 private val CHALLENGE_MARKERS = listOf(
-    "cf-browser-verification", "just a moment", "attention required",
-    "captcha", "access denied", "<title>403"
+    "cf-browser-verification", "<title>just a moment", "<title>attention required",
+    "<title>403"
 )
 private const val DNS_TTL_MS = 300_000L
 private const val MIRROR_COOLDOWN_MS = 60_000L
@@ -74,7 +74,7 @@ class BypassClient(private val config: AppConfig) {
 
         override fun select(uri: URI?): List<Proxy> = synchronized(lock) {
             val proxy = entries[cursor % entries.size]
-            cursor++
+            cursor = (cursor + 1) % entries.size
             listOf(proxy)
         }
 
@@ -99,7 +99,15 @@ class BypassClient(private val config: AppConfig) {
         override fun lookup(hostname: String): List<InetAddress> {
             val now = System.currentTimeMillis()
             val cached = synchronized(lock) {
-                cache[hostname]?.takeIf { now - it.first < DNS_TTL_MS }?.second
+                val entry = cache[hostname]
+                if (entry != null && now - entry.first >= DNS_TTL_MS) {
+                    cache.remove(hostname)
+                }
+                if (cache.size > 256) {
+                    val cutoff = now - DNS_TTL_MS
+                    cache.entries.removeIf { it.value.first < cutoff }
+                }
+                entry?.takeIf { now - it.first < DNS_TTL_MS }?.second
             }
             if (cached != null) return cached
 

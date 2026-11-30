@@ -4,8 +4,10 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,23 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +33,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.miorix.app.data.ConfigStore
+import com.miorix.app.ui.BenchBody
+import com.miorix.app.ui.BenchButton
+import com.miorix.app.ui.BenchCard
+import com.miorix.app.ui.BenchField
+import com.miorix.app.ui.BenchMeter
+import com.miorix.app.ui.BenchNav
+import com.miorix.app.ui.BenchNumber
+import com.miorix.app.ui.BenchSmall
+import com.miorix.app.ui.BenchToggle
+import com.miorix.app.ui.BenchTopBar
+import com.miorix.app.ui.BenchLabel
+import com.miorix.app.ui.BenchTitle
+import com.miorix.app.ui.Bench
+import com.miorix.app.ui.SectionLabel
+import com.miorix.app.ui.Space
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -56,7 +66,15 @@ class MainActivity : ComponentActivity() {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         setContent {
-            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+            MaterialTheme(
+                colorScheme = androidx.compose.material3.darkColorScheme(
+                    background = Bench.Bg,
+                    surface = Bench.Panel,
+                    onBackground = Bench.Ink,
+                    onSurface = Bench.Ink,
+                    primary = Bench.Ember
+                )
+            ) {
                 val vm: MainViewModel = viewModel()
                 AppRoot(vm)
             }
@@ -64,122 +82,115 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: MainViewModel) {
     val state = vm.uiState
     BackHandler(enabled = state.screen in setOf(Screen.DETAIL, Screen.READER, Screen.UPDATE)) {
         vm.back()
     }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when (state.screen) {
-                            Screen.SEARCH -> "Miorix — search"
-                            Screen.LIBRARY -> "Miorix — library"
-                            Screen.SETTINGS -> "Miorix — settings"
-                            Screen.DETAIL -> state.selected?.title ?: "Series"
-                            Screen.READER -> state.readerTitle
-                            Screen.UPDATE -> "Miorix — update"
-                        }
-                    )
+    Box(Modifier.fillMaxSize().background(Bench.Bg)) {
+        Column(Modifier.fillMaxSize()) {
+            BenchTopBar(
+                title = when (state.screen) {
+                    Screen.SEARCH -> "SEARCH"
+                    Screen.LIBRARY -> "LIBRARY"
+                    Screen.SETTINGS -> "SETTINGS"
+                    Screen.DETAIL -> state.selected?.title ?: "SERIES"
+                    Screen.READER -> state.readerTitle
+                    Screen.UPDATE -> "UPDATE"
+                },
+                onBack = if (state.screen in setOf(Screen.DETAIL, Screen.READER, Screen.UPDATE)) {
+                    { vm.back() }
+                } else {
+                    null
                 }
             )
-        },
-        bottomBar = {
-            if (state.screen in setOf(Screen.SEARCH, Screen.LIBRARY, Screen.SETTINGS)) {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = state.screen == Screen.SEARCH,
-                        onClick = { vm.setTab(Screen.SEARCH) },
-                        label = { Text("Search") },
-                        icon = {}
-                    )
-                    NavigationBarItem(
-                        selected = state.screen == Screen.LIBRARY,
-                        onClick = { vm.setTab(Screen.LIBRARY) },
-                        label = { Text("Library") },
-                        icon = {}
-                    )
-                    NavigationBarItem(
-                        selected = state.screen == Screen.SETTINGS,
-                        onClick = { vm.setTab(Screen.SETTINGS) },
-                        label = { Text("Settings") },
-                        icon = {}
-                    )
+            Box(Modifier.weight(1f)) {
+                when (state.screen) {
+                    Screen.SEARCH -> SearchScreen(vm)
+                    Screen.LIBRARY -> LibraryScreen(vm)
+                    Screen.SETTINGS -> SettingsScreen(vm)
+                    Screen.DETAIL -> DetailScreen(vm)
+                    Screen.READER -> ReaderScreen(vm)
+                    Screen.UPDATE -> UpdateScreen(vm)
                 }
             }
-        }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            when (state.screen) {
-                Screen.SEARCH -> SearchScreen(vm)
-                Screen.LIBRARY -> LibraryScreen(vm)
-                Screen.SETTINGS -> SettingsScreen(vm)
-                Screen.DETAIL -> DetailScreen(vm)
-                Screen.READER -> ReaderScreen(vm)
-                Screen.UPDATE -> UpdateScreen(vm)
+            if (state.screen in setOf(Screen.SEARCH, Screen.LIBRARY, Screen.SETTINGS)) {
+                BenchNav(state.screen, { screen -> vm.setTab(screen) })
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(vm: MainViewModel) {
     val state = vm.uiState
     var expanded by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Button(onClick = { expanded = true }) {
-            Text(state.sourceNames.firstOrNull { it.first == state.sourceId }?.second ?: state.sourceId)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            state.sourceNames.forEach { (id, name) ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    onClick = { vm.setSource(id); expanded = false }
-                )
+    Column(Modifier.fillMaxSize().padding(Space.LG)) {
+        SectionLabel("SOURCE")
+        Box {
+            BenchButton(
+                text = state.sourceNames.firstOrNull { it.first == state.sourceId }?.second ?: state.sourceId,
+                onClick = { expanded = true },
+                primary = false,
+                modifier = Modifier.fillMaxWidth()
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                state.sourceNames.forEach { (id, name) ->
+                    DropdownMenuItem(
+                        text = { Text(name) },
+                        onClick = { vm.setSource(id); expanded = false }
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        Spacer(Modifier.height(Space.MD))
+        SectionLabel("TITLE")
+        BenchField(
             value = state.query,
-            onValueChange = vm::setQuery,
-            label = { Text("Title") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            onValueChange = { value -> vm.setQuery(value) },
+            label = "search title",
+            modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.MD))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = vm::search, enabled = !state.busy) { Text("Search") }
-            if (state.busy) {
-                Spacer(Modifier.width(12.dp))
-                CircularProgressIndicator(Modifier.height(24.dp))
-            }
+            BenchButton("SEARCH", { vm.search() }, enabled = !state.busy)
+            Spacer(Modifier.width(Space.MD))
+            Text(if (state.busy) "working..." else "enter a title", style = BenchSmall)
         }
-        Text(state.message)
+        if (state.message.isNotBlank()) {
+            Spacer(Modifier.height(Space.SM))
+            Text(state.message, style = BenchSmall)
+        }
+        Spacer(Modifier.height(Space.SM))
         LazyColumn {
-            items(state.results, key = { it.id }) { hit ->
-                Card(
+            itemsIndexed(state.results, key = { _, hit -> hit.id }) { index, hit ->
+                BenchCard(
                     onClick = { vm.openSeries(hit) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Space.XS)
                 ) {
-                    Row(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(String.format("%02d", index + 1), style = BenchNumber)
+                        Spacer(Modifier.width(Space.MD))
                         if (hit.cover.isNotBlank()) {
                             AsyncImage(
                                 model = hit.cover,
                                 contentDescription = null,
-                                modifier = Modifier.width(48.dp).height(72.dp),
+                                modifier = Modifier
+                                    .width(52.dp)
+                                    .height(76.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
                                 contentScale = ContentScale.Crop
                             )
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(Space.MD))
                         }
-                        Column {
-                            Text(hit.title, style = MaterialTheme.typography.titleMedium)
-                            Text(hit.author, style = MaterialTheme.typography.bodySmall)
-                            Text("source: ${hit.source}", style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.weight(1f)) {
+                            Text(hit.title, style = BenchBody)
+                            Spacer(Modifier.height(Space.XS))
+                            Text(
+                                "${hit.source}${if (hit.author.isNotBlank()) " · ${hit.author}" else ""}",
+                                style = BenchSmall
+                            )
                         }
                     }
                 }
@@ -191,47 +202,66 @@ fun SearchScreen(vm: MainViewModel) {
 @Composable
 fun LibraryScreen(vm: MainViewModel) {
     val state = vm.uiState
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+    if (state.library.series.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("NO TICKETS ON THE RAIL", style = BenchLabel)
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(Space.LG)) {
         items(state.library.series, key = { it.id }) { series ->
-            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(series.title, style = MaterialTheme.typography.titleMedium)
-                    Text("source: ${series.source} · ${series.chapters.count { it.downloaded }}/${series.chapters.size} downloaded")
-                    series.chapters.filter { it.downloaded }.forEach { chapter ->
-                        Button(
-                            onClick = { vm.readChapter(chapter.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Read ${chapter.number} — ${chapter.title}")
-                        }
-                    }
+            BenchCard(Modifier.fillMaxWidth().padding(vertical = Space.XS)) {
+                Text(series.title, style = BenchTitle)
+                Spacer(Modifier.height(Space.XS))
+                Text(
+                    "${series.source} · ${series.chapters.count { it.downloaded }}/${series.chapters.size} downloaded",
+                    style = BenchSmall
+                )
+                series.chapters.filter { it.downloaded }.forEach { chapter ->
+                    Spacer(Modifier.height(Space.SM))
+                    BenchButton(
+                        text = "CH ${String.format("%.1f", chapter.number)} — ${chapter.title}",
+                        onClick = { vm.readChapter(chapter.id) },
+                        primary = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(vm: MainViewModel) {
     val state = vm.uiState
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row {
-            Button(onClick = vm::back) { Text("Back") }
-            Spacer(Modifier.width(12.dp))
-            Button(onClick = vm::downloadAll, enabled = !state.busy) { Text("Download all") }
+    val saved = remember(state.library, state.selected?.id) {
+        state.library.series.firstOrNull { it.id == state.selected?.id }
+            ?.chapters?.map { it.id }?.toSet().orEmpty()
+    }
+    val chapters = remember(state.chapters) { state.chapters.distinctBy { it.id } }
+    Column(Modifier.fillMaxSize().padding(Space.LG)) {
+        BenchButton("DOWNLOAD ALL", { vm.downloadAll() }, enabled = !state.busy)
+        if (state.message.isNotBlank()) {
+            Spacer(Modifier.height(Space.SM))
+            Text(state.message, style = BenchSmall)
         }
-        Text(state.message)
+        Spacer(Modifier.height(Space.SM))
         LazyColumn {
-            items(state.chapters, key = { it.id }) { chapter ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(chapters, key = { it.id }) { chapter ->
+                BenchCard(Modifier.fillMaxWidth().padding(vertical = Space.XS)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("${chapter.number} — ${chapter.title}")
-                            Text(chapter.group, style = MaterialTheme.typography.bodySmall)
+                            Text(String.format("%.1f", chapter.number), style = BenchNumber)
+                            Spacer(Modifier.height(Space.XS))
+                            Text(chapter.title, style = BenchBody)
+                            if (chapter.group.isNotBlank()) {
+                                Text(chapter.group, style = BenchSmall)
+                            }
                         }
-                        Button(onClick = { vm.download(chapter) }, enabled = !state.busy) {
-                            Text("Get")
+                        if (chapter.id in saved) {
+                            Text("SAVED", style = BenchSmall.copy(color = Bench.Acid))
+                        } else {
+                            BenchButton("GET", { vm.download(chapter) }, enabled = !state.busy, primary = false)
                         }
                     }
                 }
@@ -240,20 +270,29 @@ fun DetailScreen(vm: MainViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderScreen(vm: MainViewModel) {
     val state = vm.uiState
-    Column(Modifier.fillMaxSize()) {
-        Button(onClick = vm::back, modifier = Modifier.padding(12.dp)) { Text("Back") }
-        val images = remember(state.readerPath) {
-            File(state.readerPath).listFiles()
-                ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp") }
-                ?.sortedBy { it.name }
-                .orEmpty()
+    val images = remember(state.readerPath) {
+        File(state.readerPath).listFiles()
+            ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp") }
+            ?.sortedBy { it.name }
+            .orEmpty()
+    }
+    if (images.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("NO PAGES IN THIS CHAPTER", style = BenchLabel)
         }
-        LazyColumn {
-            items(images, key = { it.absolutePath }) { image ->
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize().background(Color.Black)) {
+        itemsIndexed(images, key = { _, image -> image.absolutePath }) { index, image ->
+            Column(Modifier.fillMaxWidth().padding(bottom = Space.SM)) {
+                Text(
+                    "PAGE ${index + 1} / ${images.size}",
+                    style = BenchSmall,
+                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS)
+                )
                 AsyncImage(
                     model = image,
                     contentDescription = null,
@@ -262,7 +301,6 @@ fun ReaderScreen(vm: MainViewModel) {
                 )
             }
         }
-        if (images.isEmpty()) Text("no pages in ${state.readerPath}", Modifier.padding(16.dp))
     }
 }
 
@@ -270,95 +308,46 @@ fun ReaderScreen(vm: MainViewModel) {
 fun SettingsScreen(vm: MainViewModel) {
     val state = vm.uiState
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
-        OutlinedTextField(
-            value = state.config.proxyHost,
-            onValueChange = { value -> vm.setConfigField { it.copy(proxyHost = value) } },
-            label = { Text("Proxy host") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.config.proxyPort.toString(),
-            onValueChange = { value -> vm.setConfigField { it.copy(proxyPort = value.toIntOrNull() ?: 0) } },
-            label = { Text("Proxy port") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.config.proxyType,
-            onValueChange = { value -> vm.setConfigField { it.copy(proxyType = value) } },
-            label = { Text("Proxy type (HTTP or SOCKS)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.config.proxyList,
-            onValueChange = { value -> vm.setConfigField { it.copy(proxyList = value) } },
-            label = { Text("Proxy list (host:port:TYPE, one per line)") },
-            modifier = Modifier.fillMaxWidth(),
-            maxLines = 4
-        )
-        OutlinedTextField(
-            value = state.config.dohProvider,
-            onValueChange = { value -> vm.setConfigField { it.copy(dohProvider = value) } },
-            label = { Text("DNS-over-HTTPS URL") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.config.flaresolverrUrl,
-            onValueChange = { value -> vm.setConfigField { it.copy(flaresolverrUrl = value) } },
-            label = { Text("FlareSolverr URL (optional)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.config.language,
-            onValueChange = { value -> vm.setConfigField { it.copy(language = value) } },
-            label = { Text("Chapter language") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.config.concurrency.toString(),
-            onValueChange = { value -> vm.setConfigField { it.copy(concurrency = value.toIntOrNull() ?: 4) } },
-            label = { Text("Concurrent page fetches") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(
-                checked = state.config.dataSaver,
-                onCheckedChange = { value -> vm.setConfigField { it.copy(dataSaver = value) } }
-            )
-            Spacer(Modifier.width(8.dp))
-            Text("Data saver pages")
+    val activity = LocalContext.current as? ComponentActivity
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(Space.LG)) {
+        SectionLabel("ROUTING")
+        BenchField(state.config.proxyHost, { value -> vm.setConfigField { it.copy(proxyHost = value) } }, "proxy host", Modifier.fillMaxWidth())
+        BenchField(state.config.proxyPort.toString(), { value -> vm.setConfigField { it.copy(proxyPort = value.toIntOrNull() ?: 0) } }, "proxy port", Modifier.fillMaxWidth())
+        BenchField(state.config.proxyType, { value -> vm.setConfigField { it.copy(proxyType = value) } }, "proxy type — HTTP or SOCKS", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Space.SM))
+        BenchField(state.config.proxyList, { value -> vm.setConfigField { it.copy(proxyList = value) } }, "proxy list — host:port:TYPE per line", Modifier.fillMaxWidth(), singleLine = false, maxLines = 4)
+        Spacer(Modifier.height(Space.SM))
+        BenchField(state.config.dohProvider, { value -> vm.setConfigField { it.copy(dohProvider = value) } }, "dns-over-https", Modifier.fillMaxWidth())
+        BenchField(state.config.flaresolverrUrl, { value -> vm.setConfigField { it.copy(flaresolverrUrl = value) } }, "flaresolverr url", Modifier.fillMaxWidth())
+        BenchField(state.config.language, { value -> vm.setConfigField { it.copy(language = value) } }, "chapter language", Modifier.fillMaxWidth())
+        BenchField(state.config.concurrency.toString(), { value -> vm.setConfigField { it.copy(concurrency = value.toIntOrNull() ?: 4) } }, "concurrent fetches", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Space.SM))
+        BenchToggle("data saver pages", state.config.dataSaver) { vm.setConfigField { cfg -> cfg.copy(dataSaver = it) } }
+        BenchToggle("stealth launcher — Device Care", state.config.stealthMode) { value ->
+            vm.setStealth(value)
+            activity?.window?.let { window ->
+                if (value) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(
-                checked = state.config.stealthMode,
-                onCheckedChange = { value -> vm.setStealth(value) }
-            )
-            Spacer(Modifier.width(8.dp))
-            Text("Stealth launcher (Device Care)")
+        Spacer(Modifier.height(Space.MD))
+        BenchButton("SAVE SETTINGS", { vm.saveSettings() }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Space.SM))
+        BenchButton("CHECK FOR UPDATES", { vm.openUpdate() }, modifier = Modifier.fillMaxWidth(), primary = false)
+
+        Spacer(Modifier.height(Space.XL))
+        SectionLabel("SOURCE DEFINITIONS")
+        BenchField(state.sourcesJson, { value -> vm.setSourcesJson(value) }, "sources json", Modifier.fillMaxWidth().height(220.dp), singleLine = false, maxLines = 12)
+        Spacer(Modifier.height(Space.SM))
+        BenchButton("SAVE SOURCES", { vm.saveSources() }, modifier = Modifier.fillMaxWidth(), primary = false)
+        if (state.message.isNotBlank()) {
+            Spacer(Modifier.height(Space.SM))
+            Text(state.message, style = BenchSmall)
         }
-        Button(onClick = vm::saveSettings, modifier = Modifier.fillMaxWidth()) {
-            Text("Save settings")
-        }
-        Button(onClick = vm::openUpdate, modifier = Modifier.fillMaxWidth()) {
-            Text("Check for updates")
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Sources JSON", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = state.sourcesJson,
-            onValueChange = vm::setSourcesJson,
-            modifier = Modifier.fillMaxWidth().height(220.dp),
-            maxLines = 12
-        )
-        Button(onClick = vm::saveSources, modifier = Modifier.fillMaxWidth()) {
-            Text("Save sources")
-        }
-        Text(state.message)
+        Spacer(Modifier.height(Space.XL))
         Text(
-            "No root needed. Files stay in the app's private storage. " +
-                "Point sources at endpoints you are authorised to use.",
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 12.dp)
+            "NO ROOT. FILES STAY IN APP STORAGE. POINT SOURCES AT ENDPOINTS YOU ARE AUTHORISED TO USE.",
+            style = BenchLabel
         )
     }
 }
@@ -367,34 +356,33 @@ fun SettingsScreen(vm: MainViewModel) {
 fun UpdateScreen(vm: MainViewModel) {
     val state = vm.uiState
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
-        Button(onClick = vm::back) { Text("Back") }
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = vm::checkUpdate, enabled = !state.updateBusy) { Text("Check for updates") }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = vm::downloadUpdate,
-            enabled = !state.updateBusy && state.updateInfo != null
-        ) { Text("Download") }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = vm::installUpdate,
-            enabled = state.updateFile.isNotBlank() && !state.updateBusy
-        ) { Text("Install") }
-        Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(Space.LG)) {
+        BenchButton("CHECK", { vm.checkUpdate() }, enabled = !state.updateBusy)
+        Spacer(Modifier.height(Space.SM))
+        BenchButton("DOWNLOAD", { vm.downloadUpdate() }, enabled = !state.updateBusy && state.updateInfo != null)
+        Spacer(Modifier.height(Space.SM))
+        BenchButton("INSTALL", { vm.installUpdate() }, enabled = state.updateFile.isNotBlank() && !state.updateBusy, primary = false)
+        Spacer(Modifier.height(Space.MD))
         if (state.updateBusy) {
-            LinearProgressIndicator(
-                progress = { state.updateProgress / 100f },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text("${state.updateProgress}%")
+            BenchMeter(state.updateProgress, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Space.XS))
+            Text("${state.updateProgress}%", style = BenchSmall)
         }
-        Text(state.updateMessage)
+        if (state.updateMessage.isNotBlank()) {
+            Text(state.updateMessage, style = BenchBody)
+        }
         state.updateInfo?.let { info ->
-            Text("Latest: ${info.name} (${info.version})", style = MaterialTheme.typography.titleMedium)
-            Text("Size: ${info.size / 1024 / 1024} MB")
-            Text("Checksum: ${info.digest.take(24)}…")
-            Text(info.notes)
+            Spacer(Modifier.height(Space.MD))
+            BenchCard(Modifier.fillMaxWidth()) {
+                Text(info.name, style = BenchTitle)
+                Spacer(Modifier.height(Space.XS))
+                Text("VERSION ${info.version} · ${info.size / 1024 / 1024} MB", style = BenchLabel)
+                Spacer(Modifier.height(Space.SM))
+                Text("SHA-256", style = BenchLabel)
+                Text(info.digest, style = BenchSmall)
+                Spacer(Modifier.height(Space.SM))
+                Text(info.notes, style = BenchBody)
+            }
         }
     }
 }
