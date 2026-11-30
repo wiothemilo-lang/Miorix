@@ -1,0 +1,29 @@
+{
+  "example-site": {
+    "id": "example-site",
+    "name": "Example Site",
+    "baseUrl": "https://example.org",
+    "search": {
+      "path": "/search?q={q}",
+      "item": ".search-result",
+      "title": "a.result-title",
+      "link": "a.result-title",
+      "cover": "img.cover",
+      "author": ".author"
+    },
+    "chapters": {
+      "item": "ul.chapter-list li",
+      "title": "a",
+      "link": "a",
+      "numberAttr": "data-chapter",
+      "series": {
+        "title": "h1.title",
+        "cover": "img.cover"
+      }
+    },
+    "pages": {
+      "item": ".reader-container img",
+      "imageAttr": "data-src"
+    }
+  }
+}

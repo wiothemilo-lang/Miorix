@@ -1,0 +1,63 @@
+package com.miorix.app.data
+
+import com.miorix.app.network.BypassClient
+import com.miorix.app.network.MangaSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class ChapterDownloader(
+    private val root: File,
+    private val client: BypassClient,
+    private val store: LibraryStore
+) {
+    private val signatures = mapOf(
+        "jpg" to byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte()),
+        "png" to byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
+        "gif" to "GIF8".toByteArray(),
+        "webp" to "RIFF".toByteArray()
+    )
+
+    private fun safe(value: String): String =
+        value.replace(Regex("[<>:\"/\\\\|?*\\x00-\\x1f]"), "_")
+            .replace(Regex("\\s+"), " ").trim().trim('.').take(100)
+            .ifEmpty { "untitled" }
+
+    private fun extension(data: ByteArray): String? {
+        for ((ext, sig) in signatures) {
+            if (data.size >= sig.size && sig.indices.all { data[it] == sig[it] }) return ext
+        }
+        if (data.size >= 8 && data.copyOfRange(4, 8).contentEquals("ftyp".toByteArray())) return "webp"
+        return null
+    }
+
+    suspend fun download(
+        source: MangaSource,
+        series: SearchHit,
+        chapter: ChapterInfo,
+        dataSaver: Boolean,
+        concurrency: Int
+    ): File = withContext(Dispatchers.IO) {
+        store.upsertSeries(series)
+        store.upsertChapters(series.id, listOf(chapter))
+        val pages = source.pages(chapter.id, dataSaver)
+        require(pages.isNotEmpty()) { "no pages for ${chapter.id}" }
+        val folder = File(root, "chapters/${safe(series.title)}/${String.format("%07.1f", chapter.number)}_${safe(chapter.title)}")
+        folder.mkdirs()
+        val saved = pages.chunked(maxOf(1, concurrency)).flatMap { batch ->
+            batch.map { page ->
+                async {
+                    val bytes = client.getBytes(page.url, page.headers)
+                    val ext = extension(bytes) ?: throw IllegalArgumentException("page ${page.index} is not an image")
+                    val target = File(folder, String.format("%04d.%s", page.index, ext))
+                    target.writeBytes(bytes)
+                    target
+                }
+            }.awaitAll()
+        }.sortedBy { it.name }
+        store.markDownloaded(chapter.id, folder.absolutePath, saved.size)
+        folder
+    }
+}
