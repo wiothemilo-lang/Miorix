@@ -49,8 +49,13 @@ class ChapterDownloader(
         val label = String.format(Locale.ROOT, "%09.3f", chapter.number)
         val key = Integer.toHexString(chapter.id.hashCode())
         val folder = File(root, "chapters/${safe(series.title)}/${label}_${safe(chapter.title)}_$key")
-        folder.mkdirs()
-        val saved = pages.chunked(maxOf(1, concurrency)).flatMap { batch ->
+        if (!folder.isDirectory && !folder.mkdirs()) {
+            throw IllegalStateException("cannot create ${folder.path}")
+        }
+        // A retry must not leave pages from an earlier, larger download behind.
+        folder.listFiles()?.forEach { it.delete() }
+        val parallel = concurrency.coerceIn(1, 16)
+        val saved = pages.chunked(parallel).flatMap { batch ->
             batch.map { page ->
                 async {
                     val bytes = client.getBytes(page.url, page.headers)

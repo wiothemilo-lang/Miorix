@@ -18,6 +18,7 @@ import com.miorix.app.network.InstallResult
 import com.miorix.app.network.SourceRegistry
 import com.miorix.app.network.UpdateInfo
 import com.miorix.app.network.UpdateManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -162,8 +163,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun search() = viewModelScope.launch {
         update { copy(busy = true, message = "") }
         try {
-            val found = registry.find(uiState.sourceId).search(uiState.query)
+            val found = registry.find(uiState.sourceId).search(uiState.query).distinctBy { it.id }
             update { copy(results = found, busy = false, message = "${found.size} result(s)") }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             update { copy(busy = false, message = e.message ?: "search failed") }
         }
@@ -185,6 +188,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     library = libraryStore.load()
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             update { copy(busy = false, message = e.message ?: "chapter load failed") }
         }
@@ -203,6 +208,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     library = libraryStore.load()
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             update { copy(busy = false, message = e.message ?: "download failed") }
         }
@@ -210,22 +217,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun downloadAll() = viewModelScope.launch {
         val hit = uiState.selected ?: return@launch
-        val source = registry.find(hit.source)
+        update { copy(busy = true, message = "") }
         var count = 0
         val failures = mutableListOf<String>()
-        update { copy(busy = true, message = "") }
-        for (chapter in uiState.chapters) {
-            val stored = libraryStore.chapter(chapter.id)?.second
-            if (stored?.downloaded == true) continue
-            try {
-                downloader.download(source, hit, chapter, config.dataSaver, config.concurrency)
-                count++
-            } catch (e: Exception) {
-                failures.add(e.message ?: "chapter failed")
+        try {
+            val source = registry.find(hit.source)
+            for (chapter in uiState.chapters) {
+                val stored = libraryStore.chapter(chapter.id)?.second
+                if (stored?.downloaded == true) continue
+                try {
+                    downloader.download(source, hit, chapter, config.dataSaver, config.concurrency)
+                    count++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failures.add(e.message ?: "chapter failed")
+                }
             }
+            val suffix = if (failures.isEmpty()) "" else " · ${failures.size} failed: ${failures.first()}"
+            update { copy(busy = false, message = "$count chapter(s) saved$suffix", library = libraryStore.load()) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            update { copy(busy = false, message = e.message ?: "download all failed") }
         }
-        val suffix = if (failures.isEmpty()) "" else " · ${failures.size} failed: ${failures.first()}"
-        update { copy(busy = false, message = "$count chapter(s) saved$suffix", library = libraryStore.load()) }
     }
 
     fun readChapter(chapterId: String) {
@@ -255,14 +270,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveSettings() = viewModelScope.launch {
-        configStore.save(uiState.config)
-        rebuild(uiState.config)
-        update {
-            copy(
-                message = "settings saved",
-                sourceNames = registry.all.map { it.id to it.name },
-                library = libraryStore.load()
-            )
+        try {
+            configStore.save(uiState.config)
+            rebuild(uiState.config)
+            val names = registry.all.map { it.id to it.name }
+            val current = uiState.sourceId
+            update {
+                copy(
+                    message = "settings saved",
+                    sourceNames = names,
+                    sourceId = validSourceId(names, current),
+                    library = libraryStore.load()
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            update { copy(message = e.message ?: "settings save failed") }
         }
     }
 
@@ -270,15 +294,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             sourceStore.save(uiState.sourcesJson)
             rebuild(uiState.config)
+            val names = registry.all.map { it.id to it.name }
+            val current = uiState.sourceId
             update {
                 copy(
                     message = "sources saved",
                     sourcesJson = sourceStore.raw(),
-                    sourceNames = registry.all.map { it.id to it.name }
+                    sourceNames = names,
+                    sourceId = validSourceId(names, current)
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             update { copy(message = e.message ?: "invalid source json") }
         }
     }
+
+    private fun validSourceId(names: List<Pair<String, String>>, current: String): String =
+        current.takeIf { id -> names.any { it.first == id } } ?: names.firstOrNull()?.first ?: "mangadex"
 }

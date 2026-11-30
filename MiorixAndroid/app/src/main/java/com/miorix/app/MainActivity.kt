@@ -1,8 +1,11 @@
 package com.miorix.app
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.setContent
@@ -11,11 +14,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -60,6 +66,10 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        )
         if (ConfigStore(this).load().stealthMode) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
@@ -89,7 +99,7 @@ fun AppRoot(vm: MainViewModel) {
         vm.back()
     }
     Box(Modifier.fillMaxSize().background(Bench.Bg)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             BenchTopBar(
                 title = when (state.screen) {
                     Screen.SEARCH -> "SEARCH"
@@ -234,9 +244,9 @@ fun LibraryScreen(vm: MainViewModel) {
 @Composable
 fun DetailScreen(vm: MainViewModel) {
     val state = vm.uiState
-    val saved = remember(state.library, state.selected?.id) {
+    val downloaded = remember(state.library, state.selected?.id) {
         state.library.series.firstOrNull { it.id == state.selected?.id }
-            ?.chapters?.map { it.id }?.toSet().orEmpty()
+            ?.chapters?.filter { it.downloaded }?.map { it.id }?.toSet().orEmpty()
     }
     val chapters = remember(state.chapters) { state.chapters.distinctBy { it.id } }
     Column(Modifier.fillMaxSize().padding(Space.LG)) {
@@ -258,7 +268,7 @@ fun DetailScreen(vm: MainViewModel) {
                                 Text(chapter.group, style = BenchSmall)
                             }
                         }
-                        if (chapter.id in saved) {
+                        if (chapter.id in downloaded) {
                             Text("SAVED", style = BenchSmall.copy(color = Bench.Acid))
                         } else {
                             BenchButton("GET", { vm.download(chapter) }, enabled = !state.busy, primary = false)
