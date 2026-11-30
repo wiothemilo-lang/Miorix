@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import os
 from pathlib import Path
@@ -48,7 +49,7 @@ def config_path() -> Path:
 
 
 def load_config() -> dict[str, Any]:
-    cfg = dict(DEFAULTS)
+    cfg = copy.deepcopy(DEFAULTS)
     path = config_path()
     if path.is_file():
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -58,10 +59,14 @@ def load_config() -> dict[str, Any]:
 
 
 def save_config(cfg: dict[str, Any]) -> None:
-    app_dir().mkdir(parents=True, exist_ok=True)
-    config_path().write_text(
+    directory = app_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    target = config_path()
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(
         json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    os.replace(temporary, target)
 
 
 def database_path(cfg: dict[str, Any]) -> Path:

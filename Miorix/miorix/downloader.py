@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -15,7 +16,6 @@ IMAGE_EXTENSIONS = {
     b"\x89PNG\r\n\x1a\n": "png",
     b"GIF87a": "gif",
     b"GIF89a": "gif",
-    b"RIFF": "webp",
     b"BM": "bmp",
     b"\x00\x00\x01\x00": "ico",
 }
@@ -31,13 +31,14 @@ def detect_extension(data: bytes) -> str | None:
     for signature, extension in IMAGE_EXTENSIONS.items():
         if data.startswith(signature):
             return extension
-    if data[4:8] == b"ftyp":
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
         return "webp"
     return None
 
 
 def chapter_folder(root: Path, title: str, chapter: Chapter) -> Path:
-    label = f"{chapter.number:07.1f}_{safe_name(chapter.title)}"
+    digest = hashlib.sha1(chapter.id.encode("utf-8")).hexdigest()[:8]
+    label = f"{chapter.number:09.3f}_{safe_name(chapter.title)}_{digest}"
     return root / safe_name(title) / label
 
 
@@ -77,7 +78,7 @@ def download_chapter(
         for future in as_completed(futures):
             saved.append(future.result())
     saved.sort()
-    cbz = folder.with_suffix(".cbz")
+    cbz = folder.with_name(folder.name + ".cbz")
     with zipfile.ZipFile(cbz, "w", zipfile.ZIP_DEFLATED) as archive:
         for image in saved:
             archive.write(image, image.name)
@@ -96,7 +97,7 @@ def download_series(
 ) -> list[Path]:
     library.upsert_series(hit)
     chapters = source.chapters(hit.id, language or str(cfg["language"]))
-    selected = chapters[-limit:] if limit else chapters
+    selected = chapters[-limit:] if limit and limit > 0 else chapters
     shipped: list[Path] = []
     for chapter in selected:
         row = library.get_chapter(chapter.id)

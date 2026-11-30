@@ -14,6 +14,7 @@ import com.miorix.app.data.LibraryStore
 import com.miorix.app.data.SearchHit
 import com.miorix.app.data.SourceStore
 import com.miorix.app.network.BypassClient
+import com.miorix.app.network.InstallResult
 import com.miorix.app.network.SourceRegistry
 import com.miorix.app.network.UpdateInfo
 import com.miorix.app.network.UpdateManager
@@ -38,6 +39,7 @@ data class UiState(
     val config: AppConfig = AppConfig(),
     val sourcesJson: String = "{}",
     val updateInfo: UpdateInfo? = null,
+    val updateIsNewer: Boolean = false,
     val updateBusy: Boolean = false,
     val updateProgress: Int = 0,
     val updateMessage: String = "",
@@ -53,11 +55,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var config = configStore.load()
     private var client = BypassClient(config)
     private var registry = SourceRegistry(client, config, sourceStore.load())
-    private val downloader = ChapterDownloader(
-        File(filesDir, "downloads").apply { mkdirs() },
-        client,
-        libraryStore
-    )
+    private val downloadRoot = File(filesDir, "downloads").apply { mkdirs() }
+    private var downloader = ChapterDownloader(downloadRoot, client, libraryStore)
     private var updater = UpdateManager(app, client)
 
     var uiState by androidx.compose.runtime.mutableStateOf(UiState())
@@ -81,6 +80,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         config = next
         client = BypassClient(config)
         registry = SourceRegistry(client, config, sourceStore.load())
+        downloader = ChapterDownloader(downloadRoot, client, libraryStore)
         updater = UpdateManager(application, client)
     }
 
@@ -97,10 +97,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSourcesJson(value: String) = update { copy(sourcesJson = value) }
 
     fun setStealth(value: Boolean) {
-        config = config.copy(stealthMode = value)
-        configStore.save(config)
+        val next = config.copy(stealthMode = value)
+        config = next
+        configStore.save(next)
         StealthManager.apply(application, value)
-        update { copy(config = config, message = if (value) "stealth on" else "stealth off") }
+        update { copy(config = next, message = if (value) "stealth on" else "stealth off") }
     }
 
     fun openUpdate() = update { copy(screen = Screen.UPDATE, message = "") }
@@ -113,6 +114,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             update {
                 copy(
                     updateInfo = info,
+                    updateIsNewer = newer,
                     updateBusy = false,
                     updateMessage = if (newer) "update available: ${info.version}" else "already current: ${info.version}"
                 )
@@ -148,8 +150,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             update { copy(updateMessage = "download first") }
             return
         }
-        updater.install(File(path))
-        update { copy(updateMessage = "installer opened") }
+        val result = updater.install(File(path))
+        val message = when (result) {
+            InstallResult.LAUNCHED -> "installer opened"
+            InstallResult.PERMISSION_NEEDED -> "allow unknown sources, then install again"
+            InstallResult.FAILED -> updater.lastError ?: "install failed"
+        }
+        update { copy(updateMessage = message) }
     }
 
     fun search() = viewModelScope.launch {
@@ -205,6 +212,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val hit = uiState.selected ?: return@launch
         val source = registry.find(hit.source)
         var count = 0
+        val failures = mutableListOf<String>()
         update { copy(busy = true, message = "") }
         for (chapter in uiState.chapters) {
             val stored = libraryStore.chapter(chapter.id)?.second
@@ -213,10 +221,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 downloader.download(source, hit, chapter, config.dataSaver, config.concurrency)
                 count++
             } catch (e: Exception) {
-                update { copy(message = e.message ?: "chapter failed") }
+                failures.add(e.message ?: "chapter failed")
             }
         }
-        update { copy(busy = false, message = "$count chapter(s) saved", library = libraryStore.load()) }
+        val suffix = if (failures.isEmpty()) "" else " · ${failures.size} failed: ${failures.first()}"
+        update { copy(busy = false, message = "$count chapter(s) saved$suffix", library = libraryStore.load()) }
     }
 
     fun readChapter(chapterId: String) {
@@ -260,7 +269,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveSources() = viewModelScope.launch {
         try {
             sourceStore.save(uiState.sourcesJson)
-            rebuild(config)
+            rebuild(uiState.config)
             update {
                 copy(
                     message = "sources saved",

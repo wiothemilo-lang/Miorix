@@ -7,6 +7,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 class ChapterDownloader(
     private val root: File,
@@ -16,8 +17,7 @@ class ChapterDownloader(
     private val signatures = mapOf(
         "jpg" to byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte()),
         "png" to byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
-        "gif" to "GIF8".toByteArray(),
-        "webp" to "RIFF".toByteArray()
+        "gif" to "GIF8".toByteArray()
     )
 
     private fun safe(value: String): String =
@@ -29,7 +29,9 @@ class ChapterDownloader(
         for ((ext, sig) in signatures) {
             if (data.size >= sig.size && sig.indices.all { data[it] == sig[it] }) return ext
         }
-        if (data.size >= 8 && data.copyOfRange(4, 8).contentEquals("ftyp".toByteArray())) return "webp"
+        if (data.size >= 12 && data.copyOfRange(0, 4).contentEquals("RIFF".toByteArray()) &&
+            data.copyOfRange(8, 12).contentEquals("WEBP".toByteArray())
+        ) return "webp"
         return null
     }
 
@@ -44,7 +46,9 @@ class ChapterDownloader(
         store.upsertChapters(series.id, listOf(chapter))
         val pages = source.pages(chapter.id, dataSaver)
         require(pages.isNotEmpty()) { "no pages for ${chapter.id}" }
-        val folder = File(root, "chapters/${safe(series.title)}/${String.format("%07.1f", chapter.number)}_${safe(chapter.title)}")
+        val label = String.format(Locale.ROOT, "%09.3f", chapter.number)
+        val key = Integer.toHexString(chapter.id.hashCode())
+        val folder = File(root, "chapters/${safe(series.title)}/${label}_${safe(chapter.title)}_$key")
         folder.mkdirs()
         val saved = pages.chunked(maxOf(1, concurrency)).flatMap { batch ->
             batch.map { page ->

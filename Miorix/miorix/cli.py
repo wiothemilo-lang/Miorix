@@ -59,25 +59,25 @@ def _coerce(value: str) -> Any:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    cfg = load_config()
-
-    if args.command == "config":
-        if args.init:
-            save_config(cfg)
-            print(f"config written: {config_path()}")
-        for key, value in args.set:
-            cfg[key] = _coerce(value)
-        if args.set:
-            save_config(cfg)
-        if not args.init and not args.set:
-            print(json.dumps(cfg, indent=2, ensure_ascii=False))
-        return 0
-
-    library = Library(database_path(cfg))
-    net = BypassSession(cfg)
-    sources = build_sources(net, cfg)
-
+    library: Library | None = None
     try:
+        cfg = load_config()
+        if args.command == "config":
+            if args.init:
+                save_config(cfg)
+                print(f"config written: {config_path()}")
+            for key, value in args.set:
+                cfg[key] = _coerce(value)
+            if args.set:
+                save_config(cfg)
+            if not args.init and not args.set:
+                print(json.dumps(cfg, indent=2, ensure_ascii=False))
+            return 0
+
+        library = Library(database_path(cfg))
+        net = BypassSession(cfg)
+        sources = build_sources(net, cfg)
+
         if args.command == "sources":
             for source in sources:
                 print(f"{source.id:16} {source.name}")
@@ -86,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
             for hit in source.search(args.query, args.limit):
                 print(f"{hit.id}\t{hit.title}\t{hit.author}\t[{hit.source}]")
         elif args.command == "download":
+            if args.last < 0:
+                raise ValueError("--last must be zero or greater")
             source = find_source(sources, args.source)
             if args.chapter:
                 hit = source.series(args.series_id)
@@ -101,8 +103,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(path)
             else:
                 hit = source.series(args.series_id)
-                limit = args.last or None
-                paths = download_series(net, source, hit, cfg, library, args.language, limit)
+                paths = download_series(net, source, hit, cfg, library, args.language, args.last or None)
                 print(f"downloaded {len(paths)} chapter(s) for {hit.title}")
         elif args.command == "library":
             for row in library.list_series():
@@ -115,10 +116,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"imported: {hit.title} [{hit.id}]")
         elif args.command == "serve":
             serve(cfg, library, args.host, args.port)
-    except (Blocked, KeyError, ValueError, OSError) as exc:
+    except Exception as exc:
         print(f"miorix: {exc}", file=sys.stderr)
         return 1
     finally:
-        if args.command != "serve":
+        if library is not None and args.command != "serve":
             library.close()
     return 0

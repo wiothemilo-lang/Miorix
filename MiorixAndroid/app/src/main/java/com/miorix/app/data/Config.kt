@@ -94,6 +94,8 @@ class SourceStore(private val context: Context) {
         require(parsed.values.all { it.id.isNotBlank() && it.baseUrl.isNotBlank() }) {
             "every source needs id and baseUrl"
         }
+        val ids = parsed.values.map { it.id }
+        require(ids.size == ids.toSet().size) { "duplicate source id" }
         file.writeText(
             json.encodeToString(
                 MapSerializer(String.serializer(), SourceDefinition.serializer()),
