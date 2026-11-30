@@ -15,10 +15,12 @@ import com.miorix.app.data.SearchHit
 import com.miorix.app.data.SourceStore
 import com.miorix.app.network.BypassClient
 import com.miorix.app.network.SourceRegistry
+import com.miorix.app.network.UpdateInfo
+import com.miorix.app.network.UpdateManager
 import kotlinx.coroutines.launch
 import java.io.File
 
-enum class Screen { SEARCH, LIBRARY, SETTINGS, DETAIL, READER }
+enum class Screen { SEARCH, LIBRARY, SETTINGS, DETAIL, READER, UPDATE }
 
 data class UiState(
     val screen: Screen = Screen.SEARCH,
@@ -34,10 +36,16 @@ data class UiState(
     val message: String = "",
     val library: LibraryData = LibraryData(),
     val config: AppConfig = AppConfig(),
-    val sourcesJson: String = "{}"
+    val sourcesJson: String = "{}",
+    val updateInfo: UpdateInfo? = null,
+    val updateBusy: Boolean = false,
+    val updateProgress: Int = 0,
+    val updateMessage: String = "",
+    val updateFile: String = ""
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val application = app
     private val filesDir = app.filesDir
     private val configStore = ConfigStore(app)
     private val sourceStore = SourceStore(app)
@@ -50,11 +58,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         client,
         libraryStore
     )
+    private var updater = UpdateManager(app, client)
 
     var uiState by androidx.compose.runtime.mutableStateOf(UiState())
         private set
 
     init {
+        StealthManager.apply(application, config.stealthMode)
         uiState = uiState.copy(
             library = libraryStore.load(),
             config = config,
@@ -71,6 +81,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         config = next
         client = BypassClient(config)
         registry = SourceRegistry(client, config, sourceStore.load())
+        updater = UpdateManager(application, client)
     }
 
     fun setTab(screen: Screen) = update { copy(screen = screen, message = "") }
@@ -84,6 +95,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setSourcesJson(value: String) = update { copy(sourcesJson = value) }
+
+    fun setStealth(value: Boolean) {
+        config = config.copy(stealthMode = value)
+        configStore.save(config)
+        StealthManager.apply(application, value)
+        update { copy(config = config, message = if (value) "stealth on" else "stealth off") }
+    }
+
+    fun openUpdate() = update { copy(screen = Screen.UPDATE, message = "") }
+
+    fun checkUpdate() = viewModelScope.launch {
+        update { copy(updateBusy = true, updateMessage = "", updateProgress = 0) }
+        try {
+            val info = updater.check()
+            val newer = updater.isNewer(info)
+            update {
+                copy(
+                    updateInfo = info,
+                    updateBusy = false,
+                    updateMessage = if (newer) "update available: ${info.version}" else "already current: ${info.version}"
+                )
+            }
+        } catch (e: Exception) {
+            update { copy(updateBusy = false, updateMessage = e.message ?: "update check failed") }
+        }
+    }
+
+    fun downloadUpdate() = viewModelScope.launch {
+        val info = uiState.updateInfo ?: return@launch
+        update { copy(updateBusy = true, updateMessage = "", updateProgress = 0) }
+        try {
+            val file = updater.download(info) { percent ->
+                update { copy(updateProgress = percent) }
+            }
+            update {
+                copy(
+                    updateBusy = false,
+                    updateProgress = 100,
+                    updateFile = file.absolutePath,
+                    updateMessage = "verified ${file.name}"
+                )
+            }
+        } catch (e: Exception) {
+            update { copy(updateBusy = false, updateMessage = e.message ?: "download failed") }
+        }
+    }
+
+    fun installUpdate() {
+        val path = uiState.updateFile
+        if (path.isBlank()) {
+            update { copy(updateMessage = "download first") }
+            return
+        }
+        updater.install(File(path))
+        update { copy(updateMessage = "installer opened") }
+    }
 
     fun search() = viewModelScope.launch {
         update { copy(busy = true, message = "") }
@@ -170,10 +237,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back() = update {
-        copy(
-            screen = if (screen == Screen.READER) Screen.LIBRARY else Screen.SEARCH,
-            message = ""
-        )
+        val destination = when (screen) {
+            Screen.READER -> Screen.LIBRARY
+            Screen.UPDATE -> Screen.SETTINGS
+            else -> Screen.SEARCH
+        }
+        copy(screen = destination, message = "")
     }
 
     fun saveSettings() = viewModelScope.launch {
