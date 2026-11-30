@@ -3,8 +3,9 @@ app hỗ trợ cào truyện, lấy raw từ app Manga Up bản nhật
 
 ## Download
 
-First signed APK: [Miorix v1.0.0](https://github.com/wiothemilo-lang/Miorix/releases/download/v1.0.0/Miorix-v1.0.0.apk)
- ([release page](https://github.com/wiothemilo-lang/Miorix/releases/tag/v1.0.0)).
+Latest APK: [Miorix v1.0.1](https://github.com/wiothemilo-lang/Miorix/releases/download/v1.0.1/Miorix-v1.0.1.apk)
+ ([release page](https://github.com/wiothemilo-lang/Miorix/releases/tag/v1.0.1)).
+ Older: [v1.0.0](https://github.com/wiothemilo-lang/Miorix/releases/download/v1.0.0/Miorix-v1.0.0.apk).
 
 ## Clients
 
