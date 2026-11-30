@@ -1,10 +1,18 @@
 # Miorix Android
 
-Download the latest signed APK: [Miorix v1.0.1](https://github.com/wiothemilo-lang/Miorix/releases/download/v1.0.1/Miorix-v1.0.1.apk). The in-app updater checks GitHub releases and verifies the SHA-256 digest before install.
+Download the latest signed APK: [Miorix v1.0.3](https://github.com/wiothemilo-lang/Miorix/releases/download/v1.0.3/Miorix-v1.0.3.apk). The in-app updater checks GitHub releases and verifies the SHA-256 digest before install.
 
 Native Android client for the Miorix stack. Kotlin, Jetpack Compose, OkHttp.
 No root, no Xposed, no system partition writes. Everything lands in the app's
 private storage (`filesDir`), so it runs on a stock phone.
+
+## Design
+
+The UI uses a bench-dark system: charcoal `#0B0D0E`, panel `#121516`, ember
+`#FF6B35`, acid `#C8FF5A`. Square-ish cards, hairline borders, tracked uppercase
+labels, and a custom three-tab rail replace stock Material navigation. The
+launcher icon is an adaptive ember tile with three dark eyes and a bench line.
+Stealth mode swaps the launcher alias to "Device Care" and sets `FLAG_SECURE`.
 
 ## Build
 
