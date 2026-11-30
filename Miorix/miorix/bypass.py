@@ -23,6 +23,8 @@ CHALLENGE_MARKERS = (
 )
 
 BLOCK_STATUS = {401, 403, 429, 503}
+DNS_TTL = 300.0
+MIRROR_COOLDOWN = 60.0
 
 
 class Blocked(Exception):
@@ -43,7 +45,9 @@ class BypassSession:
             self.scraper = requests.Session()
         self.plain = requests.Session()
         self._proxy_cursor = 0
-        self._dns_cache: dict[str, list[str]] = {}
+        self._dns_cache: dict[str, tuple[float, list[str]]] = {}
+        self._dns_check_cache: dict[str, tuple[float, bool]] = {}
+        self._mirror_down: dict[str, float] = {}
         self.last_route = ""
         self.dns_warnings: list[str] = []
 
@@ -66,24 +70,37 @@ class BypassSession:
         return {"http": proxy, "https": proxy}
 
     def dns_records(self, host: str) -> list[str]:
-        if host in self._dns_cache:
-            return self._dns_cache[host]
-        try:
-            response = self.plain.get(
-                self.cfg["doh_provider"],
-                params={"name": host, "type": "A"},
-                headers={"accept": "application/dns-json"},
-                timeout=self.cfg["timeout"],
-            )
-            answers = response.json().get("Answer") or []
-        except Exception:
-            return []
-        records = [
-            str(item["data"])
-            for item in answers
-            if item.get("type") == 1 and item.get("data")
-        ]
-        self._dns_cache[host] = records
+        now = time.monotonic()
+        cached = self._dns_cache.get(host)
+        if cached and now - cached[0] < DNS_TTL:
+            return cached[1]
+        providers = [self.cfg["doh_provider"]]
+        providers.extend(
+            p for p in (
+                "https://dns.google/dns-query",
+                "https://dns.cloudflare.com/dns-query",
+            ) if p not in providers
+        )
+        records: list[str] = []
+        for provider in providers:
+            try:
+                response = self.plain.get(
+                    provider,
+                    params={"name": host, "type": "A"},
+                    headers={"accept": "application/dns-json"},
+                    timeout=self.cfg["timeout"],
+                )
+                answers = response.json().get("Answer") or []
+                records = [
+                    str(item["data"])
+                    for item in answers
+                    if item.get("type") == 1 and item.get("data")
+                ]
+                if records:
+                    break
+            except Exception:
+                continue
+        self._dns_cache[host] = (now, records)
         return records
 
     def check_dns(self, url: str) -> bool:
@@ -91,25 +108,34 @@ class BypassSession:
         host = urlparse(url).hostname
         if not host:
             return False
+        now = time.monotonic()
+        cached = self._dns_check_cache.get(host)
+        if cached and now - cached[0] < DNS_TTL:
+            return cached[1]
         doh = set(self.dns_records(host))
         if not doh:
+            self._dns_check_cache[host] = (now, False)
             return False
         try:
             local = set(socket.gethostbyname_ex(host)[2])
         except OSError:
+            self._dns_check_cache[host] = (now, True)
             return True
-        if local.isdisjoint(doh):
+        mismatch = local.isdisjoint(doh)
+        if mismatch:
             message = f"DNS mismatch for {host}: local={sorted(local)} doh={sorted(doh)}"
             if message not in self.dns_warnings:
                 self.dns_warnings.append(message)
-            return True
-        return False
+        self._dns_check_cache[host] = (now, mismatch)
+        return mismatch
 
     def mirror_for(self, url: str) -> str | None:
         parsed = urlparse(url)
         host = parsed.hostname or ""
         for original, replacement in (self.cfg.get("mirrors") or {}).items():
             if host == original or host.endswith("." + original):
+                if time.monotonic() < self._mirror_down.get(original, 0):
+                    continue
                 netloc = replacement
                 if parsed.port:
                     netloc = f"{netloc}:{parsed.port}"
@@ -162,6 +188,17 @@ class BypassSession:
         head = response.content[:8000].decode("utf-8", "ignore").lower()
         return any(marker in head for marker in CHALLENGE_MARKERS)
 
+    def _backoff(self, attempt: int, response: requests.Response | None) -> None:
+        wait = (0.4 * (attempt + 1)) + random.uniform(0.0, 0.25)
+        if response is not None:
+            retry_after = response.headers.get("Retry-After")
+            if retry_after:
+                try:
+                    wait = max(wait, float(retry_after))
+                except ValueError:
+                    pass
+        time.sleep(min(wait, 15.0))
+
     def _pause(self) -> None:
         delay = float(self.cfg.get("delay") or 0)
         if delay > 0:
@@ -169,19 +206,17 @@ class BypassSession:
 
     def request(self, method: str, url: str, **kwargs: Any) -> requests.Response:
         self.check_dns(url)
-        routes: list[tuple[str, Any]] = [
-            ("direct", lambda: self._direct(method, url, **kwargs)),
-        ]
-        if self.cfg.get("flaresolverr_url"):
-            routes.append(("flaresolverr", lambda: self._flaresolverr(url)))
+        routes: list[tuple[str, Any]] = [("direct", lambda: self._direct(method, url, **kwargs))]
         mirror = self.mirror_for(url)
         if mirror:
-            routes.append(
-                ("mirror", lambda: self._direct(method, mirror, **kwargs))
-            )
+            routes.append(("mirror", lambda: self._direct(method, mirror, **kwargs)))
+        if self.cfg.get("flaresolverr_url"):
+            routes.append(("flaresolverr", lambda: self._flaresolverr(url)))
+
         failure = "no route"
         for name, route in routes:
             for attempt in range(3):
+                response: requests.Response | None = None
                 try:
                     response = route()
                     if response is None:
@@ -195,7 +230,12 @@ class BypassSession:
                         break
                 except Exception as exc:
                     failure = f"{type(exc).__name__}: {exc}"
-                time.sleep(0.4 * (attempt + 1))
+                self._backoff(attempt, response)
+            if name == "mirror":
+                host = urlparse(url).hostname or ""
+                for original in (self.cfg.get("mirrors") or {}):
+                    if host == original or host.endswith("." + original):
+                        self._mirror_down[original] = time.monotonic() + MIRROR_COOLDOWN
         raise Blocked(f"all routes failed for {url} ({failure})")
 
     def get_text(self, url: str, **kwargs: Any) -> str:

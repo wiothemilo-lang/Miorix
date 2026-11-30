@@ -47,7 +47,9 @@ def fetch_page(net: BypassSession, page: Page, destination: Path) -> Path:
     if extension is None:
         raise ValueError(f"page {page.index} is not a recognised image")
     target = destination.with_suffix(f".{extension}")
-    target.write_bytes(data)
+    partial = target.with_suffix(target.suffix + ".part")
+    partial.write_bytes(data)
+    partial.replace(target)
     return target
 
 
