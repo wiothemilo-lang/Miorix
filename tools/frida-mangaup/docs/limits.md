@@ -45,6 +45,12 @@ resize, không nén lại: file ra đúng byte server trả. Chỉ có `high` l�
   chục KB, nhưng đừng bật log mức debug khi đang tải chương dài.
 - Tải tuần tự một kết nối: 20 trang khoảng 6 giây, 60 trang khoảng 20 giây trên mạng tốt.
 
+## File liên quan
+
+Ngưỡng hiển thị `ch<id>: N trang` do `capture.py` in ra
+(`tools/frida-mangaup/noroot/capture.py` hoặc `tools/frida-mangaup/root/capture.py`); danh sách URL
+gốc lưu ở `ch<id>/pages.json` trong thư mục `--out`.
+
 ## Pháp lý
 
 Dùng cá nhân. Điều khoản Manga UP hạn chế tải và phân phối lại nội dung; đừng đăng lại bản đã tải.

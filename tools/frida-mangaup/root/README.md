@@ -3,6 +3,10 @@
 Chạy `frida-server` quyền root. APK giữ nguyên chữ ký: vẫn nhận cập nhật Play, vẫn dùng tài khoản
 cũ, không mất dữ liệu app.
 
+File của bản này (tính từ gốc repo): `tools/frida-mangaup/root/setup.sh`,
+`tools/frida-mangaup/root/dump.js`, `tools/frida-mangaup/root/capture.py`,
+`tools/frida-mangaup/root/requirements.txt`. Binary trên máy: `/data/local/tmp/fs-daemon`.
+
 ## Yêu cầu
 
 | Thứ | Kiểm tra |
