@@ -14,7 +14,7 @@ File của bản này (tính từ gốc repo): `tools/frida-mangaup/root/setup.s
 | root | `adb shell su -c id` → `uid=0(root)` |
 | `adb` | `adb devices` → thấy serial, trạng thái `device` |
 | `python3` 3.9+ | `python3 --version` |
-| thư viện | `pip install -r requirements.txt` (frida, frida-tools) |
+| thư viện | `pip install -r requirements.txt` (frida, frida-tools) — **ghim 16.x**, bản 17 bỏ `Java` |
 
 Frida trên máy tính phải cùng version với `frida-server`. Không cần nhớ số: `setup.sh` đọc version
 host rồi tải đúng bản tương ứng và in ra cả hai.

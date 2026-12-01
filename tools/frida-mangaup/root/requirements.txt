@@ -1,2 +1,2 @@
-frida>=16.0.0
+frida>=16.0.0,<17
 frida-tools>=12.4.0

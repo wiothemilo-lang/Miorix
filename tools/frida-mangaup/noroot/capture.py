@@ -119,14 +119,22 @@ def make_cbz(folder: str) -> str | None:
 def pick_target(device, package: str):
     processes = device.enumerate_processes()
     for proc in processes:
-        if proc.name.lower() == "gadget":
-            return proc.pid
-    for proc in processes:
         if "gadget" in proc.name.lower():
             return proc.pid
     for proc in processes:
         if package in proc.name or proc.name in package:
             return proc.pid
+    # Một số image (emulator, Android 14+) không liệt kê app trong enumerate_processes nhưng vẫn
+    # có pid trong enumerate_applications. Trên emulator, enumerate_applications có thể bị từ chối
+    # quyền với system process — khi đó dùng --pid.
+    try:
+        apps = device.enumerate_applications()
+    except frida.PermissionDeniedError:
+        apps = []
+    for app in apps:
+        if package in (app.identifier or ""):
+            if app.pid:
+                return app.pid
     return "Gadget"
 
 
@@ -180,7 +188,7 @@ def run(args) -> None:
         session = device.attach(pid)
         print(f"spawn {args.package} (pid {pid})")
     else:
-        target = pick_target(device, args.package)
+        target = args.pid or pick_target(device, args.package)
         session = device.attach(target)
         print(f"attach {target}")
 
@@ -241,6 +249,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Bắt trang Manga UP từ Frida")
     parser.add_argument("--remote", help="host:port của gadget, ví dụ 127.0.0.1:27042 (bản không root)")
     parser.add_argument("--package", default="com.square_enix.android_googleplay.mangaup_jp")
+    parser.add_argument("--pid", type=int, help="pid có sẵn của app (bỏ qua bước tự tìm tiến trình)")
     parser.add_argument("--script", default=os.path.join(here, "dump.js"))
     parser.add_argument("--out", default=os.path.join(os.getcwd(), "MangaUP"))
     parser.add_argument("--spawn", action="store_true", help="khởi động app bằng Frida (cần gadget sẵn chạy)")
