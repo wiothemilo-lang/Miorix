@@ -92,7 +92,7 @@ Hai bản dùng chung `dump.js` và `capture.py`; chỉ khác cách đưa Frida 
 
 ## Giới hạn
 
-Chỉ lấy được trang **app đã nhận**: chương đang mở ra đủ trang, chương khoá bằng vé vẫn chỉ 3 trang
+Chỉ lấy được trang **app đã nhận**: chương đang mở ra đủ trang, chương khoá bằng vé chỉ vài trang đầu
 preview. URL ảnh có hạn khoảng 24 giờ nên tải ngay trong phiên. Xem [`docs/limits.md`](docs/limits.md).
 
 Dùng cho cá nhân; điều khoản Manga UP hạn chế tải và phân phối lại nội dung.

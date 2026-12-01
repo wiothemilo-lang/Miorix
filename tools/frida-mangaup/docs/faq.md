@@ -17,9 +17,10 @@ cần CA, cũng không sợ pinning.
 Không. App trả JSON (`model/Page$MainPage`), cùng hình dạng với web reader. `dump.js` chỉ chuyển
 nguyên body.
 
-**Vì sao chỉ được 3 trang?**
-Chương đó đang khoá bằng vé (`publishingStatus 2`). Mở bằng vé trong app rồi bắt lại, hoặc chờ đợt
-free. Xem [`limits.md`](limits.md).
+**Vì sao chỉ được vài trang đầu?**
+Chương đang khoá bằng vé (`publishingStatus 2`): mở bằng vé trong app rồi bắt lại, hoặc chờ đợt free.
+Chương chưa tới ngày mở (`publishingStatus 1`) chỉ có 1 trang, payload ghi kèm ngày dùng được vé. Xem
+[`limits.md`](limits.md).
 
 **URL tải được hôm nay, mai lại 403?**
 Ảnh có chữ ký hạn ~24 giờ. Mở lại chương để lấy danh sách mới.

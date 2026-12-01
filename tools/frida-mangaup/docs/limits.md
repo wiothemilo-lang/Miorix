@@ -9,12 +9,15 @@ Mỗi chương trong payload có `publishingStatus`. Số trang server trả ph�
 | `publishingStatus` | Ý nghĩa | Số trang |
 |---|---|---|
 | `3` | đang mở (đợt free, hoặc đã mở bằng vé) | đủ — thực tế 18, 20, 51, 60 trang |
-| `2` | khoá bằng vé | đúng 3 trang preview |
+| `2` | khoá bằng vé | vài trang đầu (đo được 3–5), không đủ chương |
 | `1` | chưa tới ngày mở, có `daysToChangeStatus` | 1 trang |
 
 Ví dụ đo trên bản 8.14.0: title 1709 第1話 = 60 trang, title 1772 第1話 = 51 trang, title 1069
-第2話 = 3 trang. Muốn biết trước khi tải: mở chương, xem terminal in `ch<id>: N trang`; `N <= 3` là
-preview.
+第2話 = 3 trang. Trên title `1626`, `publishingStatus 2` trả 3, 4 và 5 trang ở ba chương khác nhau,
+nên số trang preview phụ thuộc chương chứ không cố định.
+
+Muốn biết trước khi tải: mở chương, xem terminal in `ch<id>: N trang`. Con số đó là sự thật của
+server, không phải ước lượng — nếu thiếu trang thì chương đang khoá, không phải tool lỗi.
 
 ## Hạn của URL
 
@@ -31,7 +34,7 @@ resize, không nén lại: file ra đúng byte server trả. Chỉ có `high` l�
 
 ## Những gì không lấy được
 
-- **Chương khoá vé** khi bạn chưa mở: chỉ 3 trang. Không có mẹo URL nào (`?preview=1`, `?all=1`…)
+- **Chương khoá vé** khi bạn chưa mở: vài trang đầu (3–5 đo được). Không có mẹo URL nào (`?preview=1`, `?all=1`…)
   làm server trả thêm.
 - **Chương chờ ngày**: 1 trang, kèm ngày mở; quay lại đúng ngày đó.
 - **Trang bạn chưa lướt tới**: danh sách trang trả cả chương ngay khi mở chương (đã kiểm trên

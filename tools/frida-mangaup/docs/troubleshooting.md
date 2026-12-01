@@ -41,7 +41,7 @@
 | Log có dòng `[!]` | hook đó không gắn được — đọc tên class trong thông báo; nếu `charStream` fail, app đã đổi network stack |
 | In `ch…: N trang` nhưng 0 ảnh | URL hết hạn 24 giờ → mở lại chương, chạy lại |
 | Ảnh tải về toàn `403` | hết hạn, hoặc cần VPN Nhật; chạy lại để lấy URL mới |
-| Chỉ ra 3 trang cho chương dài | chương đang khoá vé — xem [`limits.md`](limits.md) |
+| Chỉ ra vài trang (3–5) cho chương dài | chương đang khoá vé — xem [`limits.md`](limits.md) |
 | Tải chậm, đứt giữa chừng | giữ màn hình sáng, kiểm tra mạng; chạy lại sẽ tải tiếp, file đã có được giữ nguyên |
 
 ## Lệnh chẩn đoán
