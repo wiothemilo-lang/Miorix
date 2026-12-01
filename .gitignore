@@ -1,0 +1,22 @@
+# Gradle / Android build output
+MiorixAndroid/.gradle/
+MiorixAndroid/build/
+MiorixAndroid/app/build/
+MiorixAndroid/local.properties
+
+# Signing material the release workflow writes and then deletes
+MiorixAndroid/app/keystore/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+Miorix/*.egg-info/
+
+# Editors / OS
+.idea/
+*.iml
+.DS_Store
+
+# Frida tooling output
+frida-mangaup/MangaUP/
