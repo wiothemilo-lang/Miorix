@@ -92,6 +92,13 @@ an endpoint you control or are authorised to use. I'm not wiring a bypass into a
 licensed app's account checks or DRM — that lock isn't mine to pick. Everything
 else on the bench is yours.
 
+## Raw pages from the Manga UP app
+
+Two Frida variants live in [`../frida-mangaup`](../frida-mangaup/README.md): a no-root build that
+embeds `frida-gadget` in a re-signed APK, and a root build that runs `frida-server`. Both capture
+the page URLs the app itself received, save WebP pages, and pack a CBZ. Each variant has its own
+guide and risk notes.
+
 ## Layout
 
 ```text
