@@ -14,7 +14,7 @@ File của bản này (tính từ gốc repo): `tools/frida-mangaup/noroot/setup
 | `adb` | `adb devices` → thấy serial, trạng thái `device` |
 | `python3` 3.9+ | `python3 --version` |
 | `java` | `java -version` (cần để ký lại APK) |
-| thư viện | `pip install -r requirements.txt` (frida, frida-tools, objection) |
+| thư viện | `pip install -r requirements.txt` (frida, frida-tools, objection) — **ghim 16.x** |
 | APK **universal** | `unzip -l mangaup.apk \| grep -c 'lib/arm64-v8a'` → phải > 0 |
 
 Frida python phải khớp bản gadget (**không phải bản mới nhất**). `setup.sh` in ra `gadget frida:

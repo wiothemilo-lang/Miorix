@@ -32,6 +32,9 @@
 | `ServerNotRunningError` | chạy foreground để xem lỗi: `adb shell su -c "/data/local/tmp/fs-daemon -l 127.0.0.1:27042"` |
 | `permission denied` khi chạy server | `adb shell su -c "chmod 755 /data/local/tmp/fs-daemon"`; SELinux: `chcon u:object_r:su_exec:s0 …` |
 | Spawn xong app trắng/crash | dùng `--no-spawn`, tự mở app rồi chạy `python capture.py --no-spawn` |
+| `PermissionDeniedError: unable to access process with pid …` | server chạy bằng shell chứ không phải root: `adb shell su 0 /data/local/tmp/fs-daemon -l 127.0.0.1:27042` (`adb root` một mình không đủ trên emulator) |
+| `ReferenceError: 'Java' is not defined` | đang dùng Frida 17 — bản này bỏ `Java` khỏi runtime. Hạ xuống 16.x: `pip install "frida==16.7.19"` và dùng `frida-server-16.7.19` |
+| Emulator không liệt kê app trong process list | truyền pid thủ công: `python capture.py --no-spawn --pid $(adb shell pidof com.square_enix.android_googleplay.mangaup_jp)` |
 
 ## Không bắt được trang
 

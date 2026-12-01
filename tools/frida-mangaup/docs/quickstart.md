@@ -21,6 +21,12 @@ Cả hai cần máy tính (hoặc Termux) có `adb` và `python3` 3.9+.
 
 ## Chuẩn bị chung
 
+> **Dùng Frida 16.x, không dùng 17.** Frida 17 bỏ đối tượng `Java` khỏi runtime nên `dump.js` báo
+> `ReferenceError: 'Java' is not defined`. Ghim `frida==16.7.19` và tải đúng `frida-server-16.7.19`.
+> Chạy `frida-server` bằng `su 0`, không bằng `adb shell` thường — thiếu quyền sẽ ra
+> `PermissionDeniedError`. Trên emulator, nếu app không hiện trong danh sách process, thêm
+> `--pid $(adb shell pidof com.square_enix.android_googleplay.mangaup_jp)` vào `capture.py`.
+
 ```bash
 adb devices              # thấy serial, trạng thái "device"
 python3 --version        # 3.9+
@@ -183,6 +189,7 @@ Script idempotent: dừng server cũ, đẩy lại binary nếu thiếu, chạy 
 |---|---|
 | `--out DIR` | thư mục lưu (mặc định `./MangaUP`) |
 | `--remote host:port` | cổng gadget/server khác mặc định |
+| `--pid` | pid app đã biết, bỏ bước tự tìm tiến trình (emulator) |
 | `--dump-only` | chỉ ghi `pages.json`, không tải ảnh |
 | `--once` | thoát sau chương đầu tiên |
 | `--no-spawn` | (bản root) bám vào app đang chạy |
