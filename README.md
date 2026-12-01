@@ -42,7 +42,7 @@ DRM của app có bản quyền — phần đó không thuộc phạm vi.
 ## Frida lấy raw từ app Manga UP
 
 Chạy trong app, đọc đúng danh sách trang mà viewer đã nhận, nên kết quả khớp với thứ app hiển thị:
-chương đang mở ra đủ trang (20–60 trang, 1080×1536 WebP), chương khoá bằng vé vẫn chỉ 3 trang preview.
+chương đang mở ra đủ trang (20–60 trang, 1080×1536 WebP), chương khoá bằng vé chỉ vài trang đầu.
 Mỗi chương ra `ch<id>/0001.webp…` cộng `ch<id>.cbz`, kèm `pages.json` ghi URL gốc.
 
 URL ảnh có chữ ký và hết hạn sau khoảng một ngày, nên tool tải ngay trong phiên. Mỗi bản có hướng dẫn
