@@ -17,11 +17,11 @@ Latest APK: [Miorix v1.0.3](https://github.com/wiothemilo-lang/Miorix/releases/d
 - `MiorixAndroid/` — native Kotlin/Jetpack Compose client. No root needed;
   app-private storage, in-app HTTP/SOCKS proxy, DoH resolver, mirror routing,
   local reader. Both clients use the same source-definition shape.
-- `frida-mangaup/` — Frida tooling that captures the page URLs the Manga UP app
+- `tools/frida-mangaup/` — Frida tooling that captures the page URLs the Manga UP app
   itself receives, then saves the images as WebP plus a CBZ. Two variants:
-  [`noroot/`](frida-mangaup/noroot/README.md) embeds `frida-gadget` in a
-  re-signed APK, [`root/`](frida-mangaup/root/README.md) runs `frida-server`.
-  Start at [`frida-mangaup/README.md`](frida-mangaup/README.md).
+  [`noroot/`](tools/frida-mangaup/noroot/README.md) embeds `frida-gadget` in a
+  re-signed APK, [`root/`](tools/frida-mangaup/root/README.md) runs `frida-server`.
+  Start at [`tools/frida-mangaup/README.md`](tools/frida-mangaup/README.md).
 
 Point sources at endpoints you control or are authorised to use.
 

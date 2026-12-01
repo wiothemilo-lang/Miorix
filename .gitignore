@@ -19,4 +19,4 @@ Miorix/*.egg-info/
 .DS_Store
 
 # Frida tooling output
-frida-mangaup/MangaUP/
+tools/frida-mangaup/MangaUP/
