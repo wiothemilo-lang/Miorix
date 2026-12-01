@@ -66,6 +66,11 @@ Trong `frida` console, mở chương rồi xem các dòng bắt đầu bằng `[
 
 ## Khi nào cần sửa code
 
+File cần sửa nằm trong bản bạn đang dùng: hook ở `tools/frida-mangaup/noroot/dump.js` (hoặc
+`tools/frida-mangaup/root/dump.js`), phần lọc URL ở `…/capture.py` cùng thư mục. Log của `frida`
+chỉ hiện trên terminal, không ghi ra file, nên muốn giữ lại thì chạy
+`python capture.py … 2>&1 | tee capture.log`.
+
 - App đổi package → `--package`.
 - App đổi host/API → `dump.js` vẫn bắt theo URL `manga-up.com`; nếu host đổi, sửa điều kiện trong
   `OkHttpClient.newCall`.

@@ -3,6 +3,10 @@
 Nhúng `frida-gadget` vào APK, ký lại, cài đè. Chỉ app Manga UP thay đổi; máy, ngân hàng và các app
 khác không bị ảnh hưởng.
 
+File của bản này (tính từ gốc repo): `tools/frida-mangaup/noroot/setup.sh`,
+`tools/frida-mangaup/noroot/dump.js`, `tools/frida-mangaup/noroot/capture.py`,
+`tools/frida-mangaup/noroot/requirements.txt`.
+
 ## Yêu cầu
 
 | Thứ | Kiểm tra |

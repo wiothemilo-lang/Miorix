@@ -25,8 +25,9 @@ free. Xem [`limits.md`](limits.md).
 Ảnh có chữ ký hạn ~24 giờ. Mở lại chương để lấy danh sách mới.
 
 **Tải xong file ở đâu?**
-Mặc định `./MangaUP` trên máy tính, mỗi chương một thư mục `ch<id>/` và một file `ch<id>.cbz`.
-Đổi bằng `--out`.
+Mặc định `./MangaUP` — tức thư mục bạn đang đứng khi chạy `capture.py` (thường
+`tools/frida-mangaup/noroot/MangaUP` hoặc `tools/frida-mangaup/root/MangaUP`), mỗi chương một thư mục
+`ch<id>/` và một file `ch<id>.cbz`. Đổi bằng `--out /duong/dan/khac`.
 
 **Có đọc được trên điện thoại không?**
 Có. Chép `.cbz` vào máy rồi mở bằng Mihon, Perfect Viewer, CDisplayEx…
@@ -52,6 +53,10 @@ trình app, nên tắt "Wireless debugging" khi xong. Bản `root/` chạy serve
 **Có vi phạm điều khoản không?**
 Điều khoản Manga UP hạn chế tải và phân phối lại nội dung. Dùng cá nhân, đừng đăng lại. Rủi ro
 khoá tài khoản thấp nhưng không bằng 0.
+
+**Sửa code thì sửa file nào?**
+Hook: `tools/frida-mangaup/noroot/dump.js` hoặc `tools/frida-mangaup/root/dump.js`. Phần lọc URL và
+đóng gói: `capture.py` cùng thư mục. Cài đặt Frida: `setup.sh` cùng thư mục.
 
 **Sao không dùng thẳng web reader cho nhanh?**
 Web trả sẵn danh sách trang trong payload, tải bằng vài dòng Python, không cần cài gì — phù hợp khi

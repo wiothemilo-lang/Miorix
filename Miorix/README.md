@@ -1,11 +1,10 @@
-# Miorix
+# Miorix (Python client)
 
-A local manga and comics grabber with a built-in reader. It pulls from the MangaDex
-public API, from any HTML source you describe with selectors, and from CBZ or JSON
-backups exported by other readers. Chapters land on disk as numbered images plus a
-CBZ, and the library is served to a keyboard-driven browser reader.
+Công cụ tải truyện tranh có sẵn reader, chạy local. Lấy truyện từ API công khai MangaDex, từ bất kỳ
+site HTML nào bạn mô tả bằng selector, và nhập lại từ file CBZ hoặc JSON backup của reader khác.
+Chương lưu xuống ổ đĩa thành ảnh đánh số + file CBZ; thư viện được phục vụ qua reader trên trình duyệt.
 
-## Setup
+## Cài đặt
 
 ```bash
 cd Miorix
@@ -13,10 +12,12 @@ python -m pip install -r requirements.txt
 python -m miorix config --init
 ```
 
-Python 3.10 or newer. `cloudscraper` handles JavaScript-lite Cloudflare
-challenges; without it the direct route still works.
+Cần Python 3.10 trở lên. `cloudscraper` xử lý challenge Cloudflare mức JavaScript nhẹ; thiếu nó thì
+đường direct vẫn chạy.
 
-## Commands
+Mọi lệnh dưới đây chạy **trong thư mục `Miorix/`** (`cd Miorix`), vì module là `miorix`.
+
+## Lệnh
 
 ```bash
 python -m miorix sources
@@ -30,30 +31,45 @@ python -m miorix import ~/Downloads/tachiyomi-backup.json
 python -m miorix serve --port 7878
 ```
 
-Open `http://127.0.0.1:7878` for the reader. Left panel lists series and chapters;
-click a downloaded chapter to load pages. Arrow keys page through, and reaching the
-bottom marks the chapter read.
+Mở `http://127.0.0.1:7878` để đọc. Panel trái liệt kê bộ truyện và chương; bấm chương đã tải để nạp
+trang. Phím mũi tên để lật trang; tới cuối chương thì chương được đánh dấu đã đọc.
 
-## Bypass chain
+## Đường dẫn file
 
-Every request goes through `BypassSession` in `miorix/bypass.py`:
+| File / thư mục | Ở đâu | Dùng để |
+|---|---|---|
+| Mã nguồn | `Miorix/miorix/` | Toàn bộ module (xem bảng cuối) |
+| Điểm vào CLI | `Miorix/miorix/cli.py` | `python -m miorix …` |
+| File cấu hình | `~/.config/Miorix/config.json` hoặc `%APPDATA%/Miorix/config.json` | DoH, proxy, mirror, FlareSolverr, ngôn ngữ, `download_dir`, `concurrency` |
+| Source tự định nghĩa | `~/.config/Miorix/sources.json` | Mỗi site một object; copy từ `Miorix/sources.example.json` |
+| Mẫu source | `Miorix/sources.example.json` | Khung JSON để sửa |
+| Catalogue | `~/.config/Miorix/library.db` | SQLite lưu bộ truyện và chương |
+| Ảnh đã tải | `download_dir` trong `config.json` (mặc định `~/Miorix`) | `chương/ảnh đánh số` + `.cbz` |
+| Biến môi trường | `MIORIX_HOME` | Đổi cả cây config + database sang chỗ khác |
 
-1. DNS-over-HTTPS lookup for the target host. System DNS is compared with the
-   DoH answer; a mismatch is recorded in `net.dns_warnings` and the request keeps
-   moving through the remaining routes.
-2. Direct request with a rotating user agent, rotating proxy (when configured),
-   and a cloudscraper session.
-3. FlareSolverr, when `flaresolverr_url` is set, for JavaScript challenges.
-4. Mirror substitution from the `mirrors` map, with the original host's path and
-   query preserved.
+Cần đổi cả cây dữ liệu (config, source, DB) thì đặt biến môi trường thay vì sửa từng đường dẫn:
 
-Block statuses (401, 403, 429, 503) and challenge markers in the response body
-advance the chain. Three attempts per route, exponential-ish backoff.
+```bash
+export MIORIX_HOME=/mnt/miorix
+```
 
-## Configuration
+## Chuỗi bypass
 
-`python -m miorix config --init` writes the defaults to `~/.config/Miorix/config.json`
-(or `%APPDATA%/Miorix/config.json`). Override values with `--set`:
+Mọi request đi qua `BypassSession` trong `Miorix/miorix/bypass.py`:
+
+1. Tra DNS-over-HTTPS cho host đích. Kết quả DoH được so với DNS hệ thống; lệch nhau thì ghi vào
+   `net.dns_warnings` và request vẫn đi tiếp các đường còn lại.
+2. Request trực tiếp với user agent xoay vòng, proxy xoay vòng (nếu khai báo), và session cloudscraper.
+3. FlareSolverr, khi `flaresolverr_url` được đặt, dùng cho trang có challenge JavaScript.
+4. Thay host theo bảng `mirrors`, giữ nguyên path và query của host gốc.
+
+Status bị chặn (401, 403, 429, 503) và dấu hiệu challenge trong body sẽ đẩy sang đường kế tiếp. Mỗi
+đường thử 3 lần, backoff tăng dần.
+
+## Cấu hình
+
+`python -m miorix config --init` ghi mặc định vào `~/.config/Miorix/config.json` (Windows:
+`%APPDATA%/Miorix/config.json`). Đổi từng khoá bằng `--set`:
 
 ```bash
 python -m miorix config --set proxies '["http://127.0.0.1:9050"]'
@@ -65,30 +81,30 @@ python -m miorix config --set data_saver true
 python -m miorix config --set download_dir '"/mnt/manga"'
 ```
 
-Values are parsed as JSON when possible, so strings need quotes. Set `MIORIX_HOME`
-to move the whole config and database tree.
+Giá trị được parse như JSON khi có thể, nên chuỗi phải bọc thêm nháy kép bên trong.
 
-## Adding sources
+## Thêm source
 
-Copy `sources.example.json` to `~/.config/Miorix/sources.json`, then add one object
-per site. Every definition needs `id` and `base_url`. The three selector groups:
+Copy `Miorix/sources.example.json` thành `~/.config/Miorix/sources.json`, rồi thêm một object cho mỗi
+site. Mỗi định nghĩa bắt buộc có `id` và `base_url`. Ba nhóm selector:
 
-- `search`: `path` (use `{q}` for the query), `item`, `title`, `link`, `cover`, `author`.
-- `chapters`: `item`, `title`, `link`, `number_attr`, plus `series.title` and `series.cover`.
-- `pages`: `item` and `image_attr`. When `image_attr` is empty or missing on a node,
-  the adapter falls back to `data-src`, `data-original`, then `src`.
+- `search`: `path` (dùng `{q}` cho từ khoá), `item`, `title`, `link`, `cover`, `author`.
+- `chapters`: `item`, `title`, `link`, `number_attr`, cùng `series.title` và `series.cover`.
+- `pages`: `item` và `image_attr`. Nếu `image_attr` rỗng hoặc node không có attr đó, adapter lần lượt
+  thử `data-src`, `data-original`, rồi `src`.
 
-Derive selectors from the site's DOM in browser devtools. The adapter resolves all
-relative links against the page it came from and sends the chapter URL as `Referer`
-on image requests.
+Lấy selector bằng devtools của trình duyệt trên chính DOM của site. Adapter tự resolve link tương đối
+theo trang gốc và gửi URL chương làm `Referer` khi tải ảnh.
 
-## Layout
+## Cấu trúc mã nguồn
 
-- `miorix/config.py` — config file, paths, defaults.
-- `miorix/bypass.py` — routing, DNS check, proxy and mirror rotation.
-- `miorix/sources.py` — MangaDex adapter and the selector-driven HTML adapter.
-- `miorix/library.py` — SQLite catalogue.
-- `miorix/downloader.py` — concurrent page fetch, image detection, CBZ packing.
-- `miorix/importer.py` — CBZ and JSON backup import.
-- `miorix/server.py` — local HTTP reader.
-- `miorix/cli.py` — command line entry point.
+| File | Việc |
+|---|---|
+| `Miorix/miorix/config.py` | File cấu hình, đường dẫn, giá trị mặc định |
+| `Miorix/miorix/bypass.py` | Định tuyến, kiểm DNS, xoay proxy và mirror |
+| `Miorix/miorix/sources.py` | Adapter MangaDex + adapter HTML theo selector |
+| `Miorix/miorix/library.py` | Catalogue SQLite |
+| `Miorix/miorix/downloader.py` | Tải trang song song, nhận diện ảnh, đóng CBZ |
+| `Miorix/miorix/importer.py` | Nhập CBZ và JSON backup |
+| `Miorix/miorix/server.py` | Reader HTTP local |
+| `Miorix/miorix/cli.py` | Điểm vào dòng lệnh |

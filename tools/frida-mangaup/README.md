@@ -1,4 +1,4 @@
-# Manga UP Frida tooling
+# Công cụ Frida cho Manga UP
 
 Lấy raw trang truyện từ app **Manga UP! (Japan)** bằng Frida: bám vào OkHttp của app, đọc danh sách
 trang mà viewer vừa nhận, tải về `webp` và đóng gói `.cbz`. Không chụp màn hình, không nén lại ảnh,
@@ -25,10 +25,32 @@ MangaUP/
 
 Máy chưa root, hoặc muốn app ngân hàng sạch → `noroot/`. Máy đã root và không ngại → `root/`.
 
+## Đường dẫn file
+
+Tất cả đường dẫn tính từ thư mục gốc của repo.
+
+| File | Đường dẫn | Việc |
+|---|---|---|
+| Tổng quan (file này) | `tools/frida-mangaup/README.md` | Chọn bản, link tài liệu |
+| Quickstart | `tools/frida-mangaup/docs/quickstart.md` | Cài và chạy từng bước, output mẫu |
+| Cách hoạt động | `tools/frida-mangaup/docs/how-it-works.md` | Điểm hook, luồng dữ liệu |
+| Giới hạn | `tools/frida-mangaup/docs/limits.md` | `publishingStatus`, hạn URL |
+| Sự cố | `tools/frida-mangaup/docs/troubleshooting.md` | Bảng lỗi + lệnh chẩn đoán |
+| FAQ | `tools/frida-mangaup/docs/faq.md` | Câu hỏi thường gặp |
+| Cài bản không root | `tools/frida-mangaup/noroot/setup.sh` | Nhúng gadget, ký lại, cài, forward cổng |
+| Hook | `tools/frida-mangaup/noroot/dump.js` | Gắn vào OkHttp, gom URL ảnh |
+| Tải và đóng gói | `tools/frida-mangaup/noroot/capture.py` | Nhận URL, tải WebP, nén CBZ |
+| Thư viện Python | `tools/frida-mangaup/noroot/requirements.txt` | frida, frida-tools, objection |
+| Cài bản root | `tools/frida-mangaup/root/setup.sh` | Tải và chạy frida-server |
+| Hook | `tools/frida-mangaup/root/dump.js` | Giống bản không root |
+| Tải và đóng gói | `tools/frida-mangaup/root/capture.py` | Giống bản không root, mặc định spawn app |
+| Thư viện Python | `tools/frida-mangaup/root/requirements.txt` | frida, frida-tools |
+| Kết quả tải | `tools/frida-mangaup/MangaUP/` (mặc định, đã gitignore) | `ch<id>/0001.webp…` + `ch<id>.cbz` |
+
 ## Chạy thử nhanh
 
 ```bash
-# không root
+# không root — chạy từ thư mục gốc repo
 cd tools/frida-mangaup/noroot
 pip install -r requirements.txt
 ./setup.sh /duong/dan/mangaup-universal.apk

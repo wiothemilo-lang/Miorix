@@ -3,6 +3,12 @@
 Ba file, ba việc: `setup.sh` đưa Frida vào tiến trình app, `dump.js` lấy danh sách trang, `capture.py`
 tải và đóng gói. Không có proxy, không cài chứng chỉ, không giải mã protobuf.
 
+| File | Đường dẫn | Vai trò |
+|---|---|---|
+| `setup.sh` | `tools/frida-mangaup/noroot/setup.sh` hoặc `…/root/setup.sh` | Đưa Frida vào app (gadget hoặc server) |
+| `dump.js` | `tools/frida-mangaup/noroot/dump.js` hoặc `…/root/dump.js` | Chạy **trong** app, bắt body JSON |
+| `capture.py` | `tools/frida-mangaup/noroot/capture.py` hoặc `…/root/capture.py` | Chạy trên máy tính, tải ảnh, nén CBZ |
+
 ## Luồng dữ liệu
 
 ```

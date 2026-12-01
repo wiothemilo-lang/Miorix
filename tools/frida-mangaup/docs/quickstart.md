@@ -7,6 +7,18 @@ Hướng dẫn từ số 0 tới lúc có file `.cbz`. Chọn bản theo máy:
 
 Cả hai cần máy tính (hoặc Termux) có `adb` và `python3` 3.9+.
 
+## File bạn sẽ dùng
+
+| File | Đường dẫn (từ gốc repo) |
+|---|---|
+| Script cài bản không root | `tools/frida-mangaup/noroot/setup.sh` |
+| Hook bản không root | `tools/frida-mangaup/noroot/dump.js` |
+| Script tải bản không root | `tools/frida-mangaup/noroot/capture.py` |
+| Script cài bản root | `tools/frida-mangaup/root/setup.sh` |
+| Hook bản root | `tools/frida-mangaup/root/dump.js` |
+| Script tải bản root | `tools/frida-mangaup/root/capture.py` |
+| Kết quả | `tools/frida-mangaup/MangaUP/ch<id>/` và `…/ch<id>.cbz` |
+
 ## Chuẩn bị chung
 
 ```bash
