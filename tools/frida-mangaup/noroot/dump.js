@@ -12,6 +12,8 @@
 var SEEN = {};
 var LAST_URL = '';
 var SCANNED = 0;
+var DEBUG = false;
+var NOTED = 0;
 
 function hash(text) {
   var h = 5381;
@@ -19,8 +21,20 @@ function hash(text) {
   return h.toString(16) + ':' + text.length;
 }
 
+// Chế độ gỡ lỗi: ghi lại mọi body đọc qua OkHttp, kể cả body không khớp bộ lọc.
+function note(where, text) {
+  if (!DEBUG) return;
+  var s = String(text || '');
+  NOTED++;
+  var head = s.slice(0, 240).replace(/\s+/g, ' ');
+  console.log('[dbg#' + NOTED + ' ' + where + '] len=' + s.length + ' url=' + (LAST_URL || '?') + ' head=' + head);
+}
+
 function interesting(text) {
-  return text.indexOf('ja-img.manga-up.com') !== -1 || text.indexOf('imageUrl') !== -1;
+  // Body của app Manga UP là **protobuf** (không phải JSON): ảnh nằm ở field chuỗi dạng
+  // https://ja-img.manga-up.com/secure/<ts>/manga/high/<chapter>/<chapter>_001.webp
+  // nên chỉ cần quét chuỗi URL trong bytes.
+  return text.indexOf('/manga/high/') !== -1;
 }
 
 function emitBody(text) {
@@ -39,8 +53,6 @@ function bytesToText(arr) {
   else if (typeof ArrayBuffer !== 'undefined' && arr instanceof ArrayBuffer) bytes = new Uint8Array(arr);
   else return '';
   if (bytes.length < 2) return '';
-  var first = bytes[0];
-  if (first !== 0x7b && first !== 0x5b) return ''; // chỉ JSON: { hoặc [
   var out = '';
   for (var i = 0; i < bytes.length; i += 4096) {
     var chunk = '';
@@ -87,6 +99,7 @@ Java.perform(function () {
       var text = '';
       try {
         text = this.string();
+        note('charStream', text);
         if (interesting(text)) emitBody(text);
       } catch (e) {}
       return Java.use('java.io.StringReader').$new(text);
@@ -101,6 +114,7 @@ Java.perform(function () {
     ResponseBody.string.implementation = function () {
       var text = originalString.call(this);
       try {
+        note('string', text);
         if (interesting(text)) emitBody(text);
       } catch (e) {}
       return text;
@@ -116,6 +130,7 @@ Java.perform(function () {
       var data = originalBytes.call(this);
       try {
         var text = bytesToText(data);
+        note('bytes', text);
         if (text && interesting(text)) emitBody(text);
       } catch (e) {}
       return data;
@@ -124,12 +139,61 @@ Java.perform(function () {
     console.log('[!] không hook được bytes: ' + e);
   }
 
+  // Retrofit/OkHttp ở app này đọc body qua byteStream() (đo bằng probe: byteStream + close).
+  // Đọc hết vào bộ nhớ rồi trả lại stream mới để app vẫn đọc được bình thường.
+  try {
+    var ByteArrayInputStream = Java.use('java.io.ByteArrayInputStream');
+    var ByteArrayOutputStream = Java.use('java.io.ByteArrayOutputStream');
+    var originalByteStream = ResponseBody.byteStream;
+    ResponseBody.byteStream.implementation = function () {
+      var stream;
+      try {
+        stream = originalByteStream.call(this);
+      } catch (e) {
+        return null;
+      }
+      var data;
+      try {
+        var out = ByteArrayOutputStream.$new();
+        var buf = Java.array('byte', new Array(16384).fill(0));
+        var n;
+        var total = 0;
+        while ((n = stream.read(buf)) > 0) {
+          out.write(buf, 0, n);
+          total += n;
+          if (total > 8 * 1024 * 1024) break;   // ảnh lớn thì thôi, không cần
+        }
+        try { stream.close(); } catch (e2) {}
+        data = out.toByteArray();
+      } catch (e) {
+        return stream;
+      }
+      var text = '';
+      try {
+        text = bytesToText(data);
+      } catch (e) {}
+      if (text) {
+        note('byteStream', text);
+        if (interesting(text)) emitBody(text);
+      }
+      return ByteArrayInputStream.$new(data);
+    };
+    console.log('[i] đã hook byteStream');
+  } catch (e) {
+    console.log('[!] không hook được byteStream: ' + e);
+  }
+
   send({ kind: 'ready', message: 'hook đã gắn; mở một chương trong app' });
 
   // Cho phép host hỏi lại đã bắt được bao nhiêu body
   rpc.exports = {
     stats: function () {
-      return { bodies: SCANNED, lastUrl: LAST_URL };
+      return { bodies: SCANNED, noted: NOTED, lastUrl: LAST_URL };
+    },
+    debug: function (on) {
+      DEBUG = !!on;
+      console.log('[dbg] chế độ gỡ lỗi: ' + (DEBUG ? 'BẬT' : 'tắt'));
+      return DEBUG;
     },
   };
 });

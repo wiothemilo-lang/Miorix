@@ -40,12 +40,31 @@
 
 | Hiện tượng | Xử lý |
 |---|---|
-| Chạy nhưng không in gì khi mở chương | mở chương rồi lướt 2–3 trang; sau đó xem log hook (bên dưới) |
-| Log có dòng `[!]` | hook đó không gắn được — đọc tên class trong thông báo; nếu `charStream` fail, app đã đổi network stack |
+| Chạy nhưng không in gì khi mở chương | mở chương rồi lướt 2–3 trang; sau đó chạy lại với `--debug` (bên dưới) |
+| `--debug` in `[dbg]` nhưng không có body nào | app chưa gọi API (trang đã cache) → mở một chương/title khác, hoặc tắt hẳn app rồi mở lại **trước khi** attach |
+| `--debug` in body mà `capture.py` không nhận | body không chứa `/manga/high/` — đó là response khác (danh sách chương, thumbnail); bỏ qua được |
+| Log có dòng `[!]` | hook đó không gắn được — đọc tên class trong thông báo; nếu `byteStream` fail, app đã đổi network stack |
 | In `ch…: N trang` nhưng 0 ảnh | URL hết hạn 24 giờ → mở lại chương, chạy lại |
 | Ảnh tải về toàn `403` | hết hạn, hoặc cần VPN Nhật; chạy lại để lấy URL mới |
 | Chỉ ra vài trang (3–5) cho chương dài | chương đang khoá vé — xem [`limits.md`](limits.md) |
 | Tải chậm, đứt giữa chừng | giữ màn hình sáng, kiểm tra mạng; chạy lại sẽ tải tiếp, file đã có được giữ nguyên |
+
+### `--debug`: xem app thật sự nhận gì
+
+```bash
+.venv/bin/python capture.py --remote 127.0.0.1:27042 --debug --once      # bản không root
+.venv/bin/python capture.py -U --debug --once                            # bản root
+```
+
+`--debug` in **mọi** body OkHttp đọc được, kể cả body không dùng cho ảnh:
+
+```
+[dbg#1 byteStream] len=3749 url=https://ja-android.manga-up.com/v2/api/... head=…/chapter/1963i1960_2.avif…
+[dbg#2 byteStream] len=19270 url=https://ja-android.manga-up.com/v2/api/... head=…
+```
+
+Đọc dòng này để biết: app có gọi API không (`len=`), API trả gì (`head=`), và `dump.js` có bỏ sót
+không. Body của app là **protobuf nhị phân** — `head=` hiện ký tự lạ là bình thường.
 
 ## Lệnh chẩn đoán
 
