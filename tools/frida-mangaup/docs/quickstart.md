@@ -191,6 +191,7 @@ Script idempotent: dừng server cũ, đẩy lại binary nếu thiếu, chạy 
 | `--remote host:port` | cổng gadget/server khác mặc định |
 | `--pid` | pid app đã biết, bỏ bước tự tìm tiến trình (emulator) |
 | `--dump-only` | chỉ ghi `pages.json`, không tải ảnh |
+| `--debug` | in **mọi** body OkHttp đọc được (URL, độ dài, 200 byte đầu) — dùng khi hook im lặng |
 | `--once` | thoát sau chương đầu tiên |
 | `--no-spawn` | (bản root) bám vào app đang chạy |
 | `--package` | đổi package nếu app đổi tên |

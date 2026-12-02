@@ -64,6 +64,10 @@ def chapter_key(body: str, last_url: str) -> str:
 
 
 def sniff(data: bytes) -> str | None:
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12]
+        if brand in (b"avif", b"avis"):
+            return "avif"
     for sig, ext in SIGS:
         if data.startswith(sig):
             return ext
@@ -139,8 +143,12 @@ def pick_target(device, package: str):
 
 def handle_body(payload, args, state) -> bool:
     """Xử lý một body JSON: ghi pages.json, tải ảnh, đóng gói. Trả về True nếu có trang."""
-    urls = extract_urls(payload.get("body", ""))
+    body = payload.get("body", "")
+    urls = extract_urls(body)
     if not urls:
+        if getattr(args, "debug", False):
+            head = " ".join(body.split())[:200]
+            print(f"  [body lạ] len={len(body)} url={payload.get('url', '')[:90]} head={head}")
         return False
     key = chapter_key(payload.get("body", ""), payload.get("url", ""))
     folder = os.path.join(args.out, key)
@@ -197,6 +205,9 @@ def run(args) -> None:
     state = {"auth": {}, "done": 0, "stop": False}
 
     def on_message(message, data):
+        if message.get("type") == "log":
+            print("  " + str(message.get("payload") or "").strip())
+            return
         if message.get("type") == "error":
             print("frida error:", message.get("stack") or message.get("description"))
             return
@@ -224,6 +235,14 @@ def run(args) -> None:
 
     script.on("message", on_message)
     script.load()
+    if getattr(args, "debug", False):
+        try:
+            script.exports.debug(True)
+        except Exception:
+            try:
+                script.exports_sync.debug(True)
+            except Exception as exc:      # noqa: BLE001
+                print("  không bật được chế độ gỡ lỗi:", exc)
 
     if pid is not None:
         device.resume(pid)
@@ -255,6 +274,7 @@ def main() -> None:
                         help="khởi động app bằng Frida (mặc định ở bản root)")
     parser.add_argument("--no-spawn", dest="spawn", action="store_false",
                         help="bám vào app đang chạy thay vì spawn")
+    parser.add_argument("--debug", action="store_true", help="in mọi body OkHttp đọc được (gỡ lỗi)")
     parser.add_argument("--dump-only", action="store_true", help="chỉ ghi pages.json, không tải ảnh")
     parser.add_argument("--once", action="store_true", help="dừng sau chương đầu tiên")
     args = parser.parse_args()
