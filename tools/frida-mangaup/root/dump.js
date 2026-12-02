@@ -14,6 +14,7 @@ var LAST_URL = '';
 var SCANNED = 0;
 var DEBUG = false;
 var NOTED = 0;
+var RECENT = [];   // vài URL request gần nhất, để capture.py tìm chapter id
 
 function hash(text) {
   var h = 5381;
@@ -43,7 +44,7 @@ function emitBody(text) {
   if (SEEN[key]) return;
   SEEN[key] = true;
   SCANNED++;
-  send({ kind: 'body', url: LAST_URL, body: text });
+  send({ kind: 'body', url: LAST_URL, body: text, recent: RECENT.slice() });
 }
 
 function bytesToText(arr) {
@@ -73,6 +74,8 @@ Java.perform(function () {
       try {
         var url = request.url().toString();
         LAST_URL = url;
+      RECENT.push(url);
+      if (RECENT.length > 8) RECENT.shift();
         if (url.indexOf('manga-up.com') !== -1 && !seenUrls[url]) {
           seenUrls[url] = true;
           send({ kind: 'auth', url: url, headers: request.headers().toString() });

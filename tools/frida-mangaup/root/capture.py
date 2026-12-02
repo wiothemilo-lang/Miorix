@@ -53,13 +53,34 @@ def extract_urls(body: str) -> list[str]:
     return pages if pages else seen
 
 
-def chapter_key(body: str, last_url: str) -> str:
-    match = CHAPTER_RE.search(last_url or "")
+def chapter_key(body: str, last_url: str, urls: list[str] | None = None,
+                recent: list[str] | None = None) -> str:
+    """Tên thư mục cho một chương.
+
+    Thứ tự ưu tiên: id trong URL request → id trong query `chapter_id=` → id trong body →
+    tên thư mục chương trong URL ảnh (`/manga/high/<tên chương>/…`) → thời điểm chụp.
+    """
+    for url in [last_url or ""] + list(recent or []):
+        match = CHAPTER_RE.search(url)
+        if match:
+            return f"ch{match.group(1)}"
+        match = re.search(r"chapter[_-]?id[=\":]+(\d{3,})", url)
+        if match:
+            return f"ch{match.group(1)}"
+    url = last_url or ""
+    match = CHAPTER_RE.search(url)
+    if match:
+        return f"ch{match.group(1)}"
+    match = re.search(r"chapter[_-]?id[=\":]+(\d{3,})", url)
     if match:
         return f"ch{match.group(1)}"
     match = re.search(r'"chapterId"\s*:\s*"?(\d{3,})', body)
     if match:
         return f"ch{match.group(1)}"
+    for candidate in urls or []:
+        match = re.search(r"/manga/[a-z]+/([^/?]+)/", candidate)
+        if match:
+            return "ch_" + match.group(1)
     return "ch" + datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
@@ -150,7 +171,7 @@ def handle_body(payload, args, state) -> bool:
             head = " ".join(body.split())[:200]
             print(f"  [body lạ] len={len(body)} url={payload.get('url', '')[:90]} head={head}")
         return False
-    key = chapter_key(payload.get("body", ""), payload.get("url", ""))
+    key = chapter_key(body, payload.get("url", ""), urls, payload.get("recent") or [])
     folder = os.path.join(args.out, key)
     os.makedirs(folder, exist_ok=True)
     meta = {

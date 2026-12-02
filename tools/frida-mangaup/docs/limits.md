@@ -19,6 +19,18 @@ nên số trang preview phụ thuộc chương chứ không cố định.
 Muốn biết trước khi tải: mở chương, xem terminal in `ch<id>: N trang`. Con số đó là sự thật của
 server, không phải ước lượng — nếu thiếu trang thì chương đang khoá, không phải tool lỗi.
 
+## App và web có thể trả **bản khác nhau**
+
+Đo ngày 03/12 trên title `1626`, chương `316144` (第1話／第2話／第3話):
+
+| Đường lấy | Thư mục ảnh | Số trang |
+|---|---|---|
+| web reader (`rsc: 1`) | `1963i1960_1` | **20** |
+| app + Frida (nút 最初から読む) | `1363a6860_1` | **15** |
+
+Hai thư mục khác tên nghĩa là hai bản nội dung khác nhau, không phải tool bỏ sót trang. Vì vậy khi
+cần đủ nhất: chạy **cả hai** đường rồi giữ bản nhiều trang hơn — hoặc so `pages.json` của hai lần chạy.
+
 ## Hạn của URL
 
 Mỗi URL ảnh có `hash` và `expires` (khoảng 24 giờ). Hệ quả:
